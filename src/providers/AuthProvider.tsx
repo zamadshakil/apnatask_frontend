@@ -1,101 +1,156 @@
 import type { Session } from '@supabase/supabase-js';
 import type { components } from '../api/schema';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { typedApi } from '../services/api';
 import { supabase } from '../services/supabaseClient';
 import { runtime } from '../config/runtime';
 
 export type AppUser = components['schemas']['UserResponse'];
+export const ACCOUNT_LOAD_TIMEOUT_MS = 12_000;
 
 interface AuthState {
   session: Session | null;
   user: AppUser | null;
   loading: boolean;
+  accountUnavailable: boolean;
   profileMissing: boolean;
+  retryAccount: () => void;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
 
+const localSession = runtime.localAuthToken ? {
+  access_token: runtime.localAuthToken,
+  refresh_token: '',
+  expires_in: 86_400,
+  token_type: 'bearer',
+  user: { id: 'local-development-user' },
+} as Session : null;
+
+function isMissingProfile(response: Response, error: unknown): boolean {
+  return response.status === 404 && typeof error === 'object' && error !== null
+    && 'detail' in error && error.detail === 'ApnaTask profile not found';
+}
+
 export function AuthProvider({ children }: React.PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [accountUnavailable, setAccountUnavailable] = useState(false);
   const [profileMissing, setProfileMissing] = useState(false);
+  const pending = useRef<{ controller: AbortController; userId?: string } | null>(null);
+  const loadedUser = useRef<AppUser | null>(null);
+  const currentSession = useRef<Session | null>(null);
 
-  const loadProfile = useCallback(async (activeSession?: Session | null) => {
-    const current = runtime.localAuthToken ? activeSession : activeSession ?? (await supabase.auth.getSession()).data.session;
-    if (!current) {
+  const loadAccount = useCallback(async (knownSession?: Session | null) => {
+    pending.current?.controller.abort();
+    const controller = new AbortController();
+    const attempt = { controller, userId: knownSession?.user.id ?? currentSession.current?.user.id };
+    pending.current = attempt;
+    if (!loadedUser.current || (knownSession !== undefined && knownSession?.user.id !== currentSession.current?.user.id)) {
+      loadedUser.current = null;
       setUser(null);
+      setLoading(true);
+    }
+    setAccountUnavailable(false);
+
+    const deadline = setTimeout(() => controller.abort(), ACCOUNT_LOAD_TIMEOUT_MS);
+    try {
+      const account = await Promise.race([
+        new Promise<never>((_resolve, reject) => {
+          controller.signal.addEventListener('abort', () => reject(new Error('Account request stopped')), { once: true });
+        }),
+        (async () => {
+          let activeSession = knownSession;
+          if (activeSession === undefined) {
+            const { data, error } = await supabase.auth.getSession();
+            if (error) throw error;
+            activeSession = data.session;
+          }
+          if (controller.signal.aborted) throw new Error('Account request stopped');
+          if (activeSession?.user.id !== currentSession.current?.user.id) {
+            loadedUser.current = null;
+            setUser(null);
+            setLoading(true);
+          }
+          currentSession.current = activeSession;
+          attempt.userId = activeSession?.user.id;
+          setSession(activeSession);
+
+          if (!activeSession) return { user: null, profileMissing: false };
+
+          const { data, error, response } = await typedApi.GET('/api/v2/me', {
+            headers: { Authorization: `Bearer ${activeSession.access_token}` },
+            signal: controller.signal,
+          });
+          if (isMissingProfile(response, error)) return { user: null, profileMissing: true };
+          if (!data) throw new Error('Unable to load your ApnaTask profile');
+          return { user: data, profileMissing: false };
+        })(),
+      ]);
+      if (pending.current !== attempt) return;
+      loadedUser.current = account.user;
+      setUser(account.user);
+      setProfileMissing(account.profileMissing);
+    } catch (error) {
+      if (pending.current !== attempt) return;
       setProfileMissing(false);
-      return;
+      if (!loadedUser.current) setAccountUnavailable(true);
+      throw error;
+    } finally {
+      clearTimeout(deadline);
+      if (pending.current === attempt) {
+        pending.current = null;
+        setLoading(false);
+      }
     }
-    const { data, response } = await typedApi.GET('/api/v2/me');
-    if (response.status === 404) {
-      setUser(null);
-      setProfileMissing(true);
-      return;
-    }
-    if (!data) throw new Error('Unable to load your ApnaTask profile');
-    setUser(data);
-    setProfileMissing(false);
   }, []);
 
+  const retryAccount = useCallback(() => {
+    void loadAccount(localSession ?? undefined).catch(() => undefined);
+  }, [loadAccount]);
+
   useEffect(() => {
-    let mounted = true;
-    if (runtime.localAuthToken) {
-      const localSession = {
-        access_token: runtime.localAuthToken,
-        refresh_token: '',
-        expires_in: 86_400,
-        token_type: 'bearer',
-        user: { id: 'local-development-user' },
-      } as Session;
-      setSession(localSession);
-      void loadProfile(localSession).finally(() => {
-        if (mounted) setLoading(false);
-      });
-      return () => { mounted = false; };
-    }
-    void supabase.auth.getSession().then(async ({ data }) => {
-      if (!mounted) return;
-      setSession(data.session);
-      try {
-        await loadProfile(data.session);
-      } finally {
-        if (mounted) setLoading(false);
+    retryAccount();
+    const subscription = localSession ? undefined : supabase.auth.onAuthStateChange((event, nextSession) => {
+      // The explicit session read reports startup errors. INITIAL_SESSION can emit null on failure.
+      if (event === 'INITIAL_SESSION') return;
+      if (nextSession && nextSession.user.id === currentSession.current?.user.id) {
+        currentSession.current = nextSession;
+        setSession(nextSession);
+        if (event !== 'USER_UPDATED' && (loadedUser.current || pending.current?.userId === nextSession.user.id)) return;
       }
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      setLoading(true);
-      void loadProfile(nextSession).finally(() => setLoading(false));
-    });
+      void loadAccount(nextSession).catch(() => undefined);
+    }).data.subscription;
     return () => {
-      mounted = false;
-      data.subscription.unsubscribe();
+      const active = pending.current;
+      pending.current = null;
+      active?.controller.abort();
+      subscription?.unsubscribe();
     };
-  }, [loadProfile]);
+  }, [loadAccount, retryAccount]);
 
   const value = useMemo<AuthState>(
     () => ({
       session,
       user,
       loading,
+      accountUnavailable,
       profileMissing,
-      refresh: () => loadProfile(session),
+      retryAccount,
+      refresh: () => loadAccount(currentSession.current),
       signOut: async () => {
         if (runtime.localAuthToken) {
-          setSession(null);
-          setUser(null);
+          await loadAccount(null);
           return;
         }
-        await supabase.auth.signOut();
-        setUser(null);
+        const { error } = await supabase.auth.signOut();
+        if (!error) await loadAccount(null);
       },
     }),
-    [loadProfile, loading, profileMissing, session, user],
+    [accountUnavailable, loadAccount, loading, profileMissing, retryAccount, session, user],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

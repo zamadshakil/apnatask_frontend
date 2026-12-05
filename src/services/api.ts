@@ -17,8 +17,10 @@ export const typedApi = createClient<paths>({ baseUrl: runtime.apiBaseUrl });
 
 typedApi.use({
   async onRequest({ request }) {
-    const token = await accessToken();
-    if (token) request.headers.set('Authorization', `Bearer ${token}`);
+    if (!request.headers.has('Authorization')) {
+      const token = await accessToken();
+      if (token) request.headers.set('Authorization', `Bearer ${token}`);
+    }
     request.headers.set('X-Request-ID', Crypto.randomUUID());
     return request;
   },

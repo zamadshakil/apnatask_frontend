@@ -17,13 +17,13 @@ export function Screen({ children, scroll = true, style, topInset = true }: Reac
   );
 }
 
-export function StateView({ title, detail, loading, onRetry }: { title: string; detail?: string; loading?: boolean; onRetry?: () => void }) {
+export function StateView({ title, detail, loading, onRetry, retryLabel = 'Try again' }: { title: string; detail?: string; loading?: boolean; onRetry?: () => void; retryLabel?: string }) {
   return (
     <View style={styles.state} accessibilityLiveRegion="polite">
       {loading && <ActivityIndicator color={Theme.colors.primary} />}
       <Text style={styles.stateTitle}>{title}</Text>
       {detail && <Text style={styles.stateDetail}>{detail}</Text>}
-      {onRetry && <Button title="Try again" onPress={onRetry} type="outline" size="sm" />}
+      {onRetry && <Button title={retryLabel} onPress={onRetry} type="outline" size="sm" />}
     </View>
   );
 }
