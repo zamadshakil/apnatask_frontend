@@ -7,6 +7,13 @@ import { runtime } from '../config/runtime';
 
 export type AppUser = components['schemas']['UserResponse'];
 export const ACCOUNT_LOAD_TIMEOUT_MS = 12_000;
+const PROFILE_SAVE_TIMEOUT_MS = 12_000;
+
+export class ProfileSaveTimeout extends Error {
+  constructor() {
+    super('The profile save request timed out');
+  }
+}
 
 interface AuthState {
   session: Session | null;
@@ -15,6 +22,7 @@ interface AuthState {
   accountUnavailable: boolean;
   profileMissing: boolean;
   retryAccount: () => void;
+  createProfile: (profile: components['schemas']['UserBootstrapRequest'], requestKey: string) => Promise<void>;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -112,6 +120,48 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     void loadAccount(localSession ?? undefined).catch(() => undefined);
   }, [loadAccount]);
 
+  const createProfile = useCallback<AuthState['createProfile']>(async (profile, requestKey) => {
+    const activeSession = currentSession.current;
+    if (!activeSession) throw new Error('No active ApnaTask session');
+
+    const controller = new AbortController();
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const { data } = await Promise.race([
+        new Promise<never>((_resolve, reject) => {
+          deadline = setTimeout(() => {
+            reject(new ProfileSaveTimeout());
+            controller.abort();
+          }, PROFILE_SAVE_TIMEOUT_MS);
+        }),
+        typedApi.POST('/api/v2/auth/bootstrap', {
+          body: profile,
+          headers: {
+            Authorization: `Bearer ${activeSession.access_token}`,
+            'Idempotency-Key': requestKey,
+          },
+          signal: controller.signal,
+        }),
+      ]);
+      const sessionUnchanged = currentSession.current?.user.id === activeSession.user.id;
+      const issuedForSession = activeSession === localSession || data?.id === activeSession.user.id;
+      if (!data || !sessionUnchanged || !issuedForSession) {
+        throw new Error('Unable to confirm the saved ApnaTask profile');
+      }
+
+      const activeLoad = pending.current;
+      pending.current = null;
+      activeLoad?.controller.abort();
+      loadedUser.current = data;
+      setUser(data);
+      setProfileMissing(false);
+      setAccountUnavailable(false);
+      setLoading(false);
+    } finally {
+      clearTimeout(deadline);
+    }
+  }, []);
+
   useEffect(() => {
     retryAccount();
     const subscription = localSession ? undefined : supabase.auth.onAuthStateChange((event, nextSession) => {
@@ -140,6 +190,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       accountUnavailable,
       profileMissing,
       retryAccount,
+      createProfile,
       refresh: () => loadAccount(currentSession.current),
       signOut: async () => {
         if (runtime.localAuthToken) {
@@ -150,7 +201,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
         if (!error) await loadAccount(null);
       },
     }),
-    [accountUnavailable, loadAccount, loading, profileMissing, retryAccount, session, user],
+    [accountUnavailable, createProfile, loadAccount, loading, profileMissing, retryAccount, session, user],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -10,8 +10,8 @@ import Card from '../../src/components/Card';
 import Input from '../../src/components/Input';
 import { FadeIn } from '../../src/components/Motion';
 import { Screen } from '../../src/components/Screen';
-import { useSession } from '../../src/providers/AuthProvider';
-import { createIdempotencyKey, typedApi } from '../../src/services/api';
+import { ProfileSaveTimeout, useSession } from '../../src/providers/AuthProvider';
+import { createIdempotencyKey } from '../../src/services/api';
 import { Theme } from '../../src/styles/theme';
 import i18n, { setLocale, type SupportedLocale } from '../../src/i18n';
 import { parseEntryIntent } from '../../src/navigation/entryIntent';
@@ -22,26 +22,39 @@ type FormData = z.infer<typeof schema>;
 export default function Onboarding() {
   const params = useLocalSearchParams<{ intent?: string | string[] }>();
   const intent = parseEntryIntent(params.intent);
-  const { refresh } = useSession();
+  const { createProfile, session, loading } = useSession();
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<'language' | 'profile'>('language');
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<'onboarding.saveError' | 'onboarding.saveTimeout' | null>(null);
+  const submitting = useRef(false);
+  const lastAttempt = useRef<{ userId: string; displayName: string; locale: SupportedLocale; key: string } | null>(null);
   const { control, handleSubmit, setValue, watch } = useForm<FormData>({ resolver: zodResolver(schema), defaultValues: { displayName: '', locale: (i18n.language as SupportedLocale) || 'en' } });
   const locale = watch('locale');
   const submit = handleSubmit(async (values) => {
+    if (submitting.current) return;
+    if (!session) {
+      router.replace({ pathname: '/(auth)/phone', params: { intent } });
+      return;
+    }
+
+    submitting.current = true;
     setBusy(true);
+    setFeedback(null);
     try {
-      const { error } = await typedApi.POST('/api/v2/auth/bootstrap', {
-        body: { display_name: values.displayName, locale: values.locale, is_adult: true },
-        headers: { 'Idempotency-Key': createIdempotencyKey() },
-      });
-      if (error) throw error;
-      await refresh();
+      const userId = session.user.id;
+      const attempt = lastAttempt.current;
+      const key = attempt?.userId === userId && attempt.displayName === values.displayName && attempt.locale === values.locale
+        ? attempt.key : createIdempotencyKey();
+      lastAttempt.current = { ...values, userId, key };
+      await createProfile({ display_name: values.displayName, locale: values.locale, is_adult: true }, key);
       router.replace({ pathname: '/', params: { intent } });
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : t('onboarding.saveError'));
-    } finally { setBusy(false); }
+      setFeedback(error instanceof ProfileSaveTimeout ? 'onboarding.saveTimeout' : 'onboarding.saveError');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   });
   return (
     <Screen style={styles.screen}>
@@ -49,11 +62,11 @@ export default function Onboarding() {
       <FadeIn><Text style={styles.eyebrow}>{t('onboarding.mode')}</Text><Text style={styles.title}>{t('onboarding.welcome')}</Text><Text style={styles.copy}>{t('onboarding.intro')}</Text></FadeIn>
       <FadeIn delay={70}><Card variant="glass" elevation="md" style={styles.form}>
       <Controller control={control} name="displayName" render={({ field, fieldState }) => (
-        <Input label={t('onboarding.name')} value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} autoComplete="name" />
+        <Input label={t('onboarding.name')} accessibilityLabel={t('onboarding.name')} value={field.value} onChangeText={field.onChange} error={fieldState.error?.message} autoComplete="name" editable={!busy} />
       )} />
-      {!!feedback && <Text accessibilityRole="alert" style={styles.error}>{feedback}</Text>}
-      <Button title={t('onboarding.create')} onPress={submit} loading={busy} size="lg" style={{ marginTop: 24 }} />
-      <Button title={t('onboarding.chooseLanguage')} type="outline" onPress={() => setStage('language')} />
+      {feedback && <Text accessibilityRole="alert" style={styles.error}>{t(feedback)}</Text>}
+      <Button title={t(feedback ? 'common.retry' : 'onboarding.create')} onPress={submit} loading={busy} disabled={loading} size="lg" style={{ marginTop: 24 }} />
+      <Button title={t('onboarding.chooseLanguage')} type="outline" disabled={busy} onPress={() => setStage('language')} />
       </Card></FadeIn></>}
     </Screen>
   );
