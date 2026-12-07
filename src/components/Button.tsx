@@ -1,9 +1,13 @@
-import React, { useRef } from 'react';
-import { ActivityIndicator, Animated, Platform, StyleProp, StyleSheet, Text, TextStyle, TouchableOpacity, ViewStyle } from 'react-native';
+import React from 'react';
+import { ActivityIndicator, Platform, StyleProp, StyleSheet, TextStyle, ViewStyle } from 'react-native';
 import { Theme } from '../styles/theme';
+import PressTarget from './PressTarget';
+import { Text } from './Typography';
 
 interface ButtonProps {
   title: string;
+  accessibilityLabel?: string;
+  expanded?: boolean;
   onPress: () => void;
   type?: 'primary' | 'secondary' | 'outline' | 'accent' | 'danger' | 'glass';
   size?: 'sm' | 'md' | 'lg';
@@ -15,35 +19,30 @@ interface ButtonProps {
   testID?: string;
 }
 
-const AnimatedTouchable = Animated.createAnimatedComponent(TouchableOpacity);
-
-export default function Button({ title, onPress, type = 'primary', size = 'md', loading = false, disabled = false, icon, style, textStyle, testID }: ButtonProps) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const animate = (toValue: number) => Animated.spring(scale, { toValue, damping: 18, stiffness: 240, mass: 0.72, useNativeDriver: Platform.OS !== 'web' }).start();
+export default function Button({ title, accessibilityLabel = title, expanded, onPress, type = 'primary', size = 'md', loading = false, disabled = false, icon, style, textStyle, testID }: ButtonProps) {
   const foreground = type === 'outline' || type === 'glass' ? Theme.colors.primary : Theme.colors.white;
 
   return (
-    <AnimatedTouchable
+    <PressTarget
       testID={testID}
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled || loading, busy: loading }}
-      accessibilityLabel={title}
-      style={[styles.button, sizeStyles[size], typeStyles[type], type === 'primary' && styles.primaryDepth, disabled && styles.disabled, { transform: [{ scale }] }, style]}
+      aria-expanded={expanded}
+      accessibilityLabel={accessibilityLabel}
+      style={[styles.button, sizeStyles[size], typeStyles[type], type === 'primary' && styles.primaryDepth, disabled && styles.disabled, style]}
       onPress={onPress}
-      onPressIn={() => animate(0.975)}
-      onPressOut={() => animate(1)}
       disabled={disabled || loading}
       activeOpacity={0.94}
     >
       {loading ? <ActivityIndicator size="small" color={foreground} /> : <>{icon}<Text style={[styles.text, sizeTextStyles[size], { color: foreground }, disabled && styles.disabledText, textStyle]}>{title}</Text></>}
-    </AnimatedTouchable>
+    </PressTarget>
   );
 }
 
 const sizeStyles: Record<string, ViewStyle> = {
-  sm: { minHeight: 42, paddingVertical: 10, paddingHorizontal: 17, borderRadius: Theme.radius.sm },
-  md: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 22, borderRadius: Theme.radius.md },
-  lg: { minHeight: 58, paddingVertical: 17, paddingHorizontal: 28, borderRadius: Theme.radius.lg },
+  sm: { minHeight: 44, paddingVertical: 10, paddingHorizontal: 17 },
+  md: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 22 },
+  lg: { minHeight: 58, paddingVertical: 17, paddingHorizontal: 28 },
 };
 const sizeTextStyles: Record<string, TextStyle> = { sm: { fontSize: 13 }, md: { fontSize: 16 }, lg: { fontSize: 17 } };
 const typeStyles: Record<string, ViewStyle> = {
@@ -56,9 +55,9 @@ const typeStyles: Record<string, ViewStyle> = {
 };
 
 const styles = StyleSheet.create({
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: Theme.radius.action, gap: 8 },
   primaryDepth: Platform.OS === 'web' ? ({ boxShadow: Theme.webShadows.md } as ViewStyle) : Theme.shadows.md,
-  text: { ...Theme.typography.button },
+  text: { ...Theme.typography.button, flexShrink: 1 },
   disabled: { opacity: 0.45 },
   disabledText: { opacity: 0.8 },
 });

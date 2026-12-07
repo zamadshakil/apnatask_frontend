@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Mail, ShieldCheck, Smartphone } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Platform, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, ViewStyle } from 'react-native';
+import { Text } from '../../src/components/Typography';
 import { useTranslation } from 'react-i18next';
 import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
@@ -18,11 +19,10 @@ import { normalizePakistanPhone } from '../../src/utils/format';
 import { EmailAuthFormData, emailAuthSchema, PhoneAuthFormData, phoneAuthErrorKey, phoneAuthSchema } from '../../src/validation/phoneAuth';
 import { runtime } from '../../src/config/runtime';
 import { ApnaTaskLogo } from '../../src/components/brand/ApnaTaskLogo';
-import { parseEntryIntent } from '../../src/navigation/entryIntent';
+import { type EntryQuery, parseEntryQuery } from '../../src/navigation/entryIntent';
 
 export default function PhoneAuthScreen() {
-  const params = useLocalSearchParams<{ intent?: string | string[] }>();
-  const intent = parseEntryIntent(params.intent);
+  const entry = parseEntryQuery(useLocalSearchParams<EntryQuery>());
   const { t, i18n } = useTranslation();
   const emailMode = runtime.authMode === 'email';
   const guestMode = runtime.alphaGuestAccessEnabled;
@@ -38,13 +38,17 @@ export default function PhoneAuthScreen() {
     try {
       if (runtime.localAuthToken) {
         setFeedback({ tone: 'success', message: t('auth.localCode') });
-        router.replace({ pathname: '/', params: { intent } });
+        router.replace({ pathname: '/', params: entry });
         return;
       }
       if (!sentTo) {
-        const emailRedirectTo = Platform.OS === 'web' && typeof window !== 'undefined'
-          ? `${window.location.origin}/`
-          : undefined;
+        let emailRedirectTo: string | undefined;
+        if (emailMode && Platform.OS === 'web' && typeof window !== 'undefined') {
+          const url = new URL('/', window.location.origin);
+          if (entry.intent !== 'customer') url.searchParams.set('intent', entry.intent);
+          if (entry.service) url.searchParams.set('service', entry.service);
+          emailRedirectTo = url.href;
+        }
         const result = emailMode
           ? await supabase.auth.signInWithOtp({
               email: destination,
@@ -75,7 +79,7 @@ export default function PhoneAuthScreen() {
           : await supabase.auth.verifyOtp({ phone: sentTo, token: otp, type: 'sms' });
         const { error } = result;
         if (error) throw error;
-        router.replace({ pathname: '/', params: { intent } });
+        router.replace({ pathname: '/', params: entry });
       }
     } catch (error) {
       const detail = error instanceof Error ? error.message : t('auth.retry');
@@ -97,7 +101,7 @@ export default function PhoneAuthScreen() {
     try {
       const { error } = await supabase.auth.signInAnonymously();
       if (error) throw error;
-      router.replace({ pathname: '/', params: { intent } });
+      router.replace({ pathname: '/', params: entry });
     } catch {
       setFeedback({ tone: 'error', message: t('auth.guestUnavailable') });
     } finally {

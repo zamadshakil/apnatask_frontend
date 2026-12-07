@@ -1,4 +1,4 @@
-import { parseEntryIntent, resolveEntryDestination } from '../../src/navigation/entryIntent';
+import { parseEntryIntent, parseEntryQuery, resolveEntryDestination } from '../../src/navigation/entryIntent';
 
 describe('entry intent', () => {
   it('allows the provider onboarding intent', () => {
@@ -29,5 +29,16 @@ describe('entry intent', () => {
 
   it('keeps customer intent in customer mode even for an approved provider', () => {
     expect(resolveEntryDestination('customer', { capabilities: ['customer', 'provider'], provider_kyc_status: 'approved' })).toBe('/(customer)/(tabs)');
+  });
+
+  it('retains the requested service when starting a task from the public site', () => {
+    const entry = parseEntryQuery({ intent: 'post', service: 'ac-repair' });
+    expect(entry).toEqual({ intent: 'post', service: 'ac-repair' });
+    expect(resolveEntryDestination(entry.intent, { capabilities: ['customer'] })).toBe('/(customer)/task/new');
+  });
+
+  it('drops invalid service values and service hints on other entry routes', () => {
+    expect(parseEntryQuery({ intent: 'post', service: 'bad service' })).toEqual({ intent: 'post' });
+    expect(parseEntryQuery({ intent: 'provider', service: 'cleaning' })).toEqual({ intent: 'provider' });
   });
 });

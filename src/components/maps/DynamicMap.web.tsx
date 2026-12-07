@@ -1,7 +1,8 @@
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Text } from '../Typography';
 import { MapPin } from 'lucide-react-native';
 import { runtime } from '../../config/runtime';
 import { Theme } from '../../styles/theme';

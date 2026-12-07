@@ -1,7 +1,8 @@
 import { router, type Href } from 'expo-router';
 import { Bell, BriefcaseBusiness, ChevronRight, Download, Headphones, LogOut, ShieldCheck, Trash2 } from 'lucide-react-native';
 import React from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Typography';
 import Button from '../../../src/components/Button';
 import Card from '../../../src/components/Card';
 import { FadeIn } from '../../../src/components/Motion';

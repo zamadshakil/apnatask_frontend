@@ -1,6 +1,7 @@
 import { Inbox } from 'lucide-react-native';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Typography';
 import { Theme } from '../styles/theme';
 import Button from './Button';
 
@@ -10,15 +11,16 @@ interface EmptyStateProps {
   icon?: React.ComponentType<{ color?: string; size?: number; strokeWidth?: number }>;
   actionLabel?: string;
   onAction?: () => void;
+  actionDisabled?: boolean;
 }
 
-export default function EmptyState({ title, detail, icon: Icon = Inbox, actionLabel, onAction }: EmptyStateProps) {
+export default function EmptyState({ title, detail, icon: Icon = Inbox, actionLabel, onAction, actionDisabled }: EmptyStateProps) {
   return (
     <View style={styles.container} accessibilityLiveRegion="polite">
       <View style={styles.iconHalo}><Icon color={Theme.colors.primary} size={28} strokeWidth={1.8} /></View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.detail}>{detail}</Text>
-      {actionLabel && onAction && <Button title={actionLabel} onPress={onAction} type="outline" size="sm" />}
+      {actionLabel && onAction && <Button title={actionLabel} onPress={onAction} disabled={actionDisabled} type="outline" size="sm" />}
     </View>
   );
 }

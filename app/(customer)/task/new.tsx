@@ -4,13 +4,14 @@ import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, Check, MapPin, Search, ShieldCheck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
-import { Image, Linking, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Typography';
 import Button from '../../../src/components/Button';
 import Card from '../../../src/components/Card';
 import DynamicMap from '../../../src/components/maps/DynamicMap';
 import Input from '../../../src/components/Input';
 import { FadeIn } from '../../../src/components/Motion';
-import { Screen } from '../../../src/components/Screen';
+import { Screen, StateView } from '../../../src/components/Screen';
 import TactilePressable from '../../../src/components/TactilePressable';
 import { createIdempotencyKey, typedApi } from '../../../src/services/api';
 import { trackEvent } from '../../../src/services/analytics';
@@ -19,6 +20,7 @@ import { GeocodedPlace, mapService } from '../../../src/services/maps';
 import { pickTaskImages, PreparedImage, uploadImage } from '../../../src/services/uploads';
 import { Theme } from '../../../src/styles/theme';
 import i18n from '../../../src/i18n';
+import { parseServiceSlug } from '../../../src/navigation/entryIntent';
 
 const DRAFT_KEY = 'apnatask.task-draft.v2';
 type Draft = {
@@ -34,11 +36,14 @@ type Draft = {
   arrivalPreference: 'asap' | 'today' | 'scheduled' | 'flexible';
 };
 const empty: Draft = { categoryId: '', title: '', description: '', budget: '', address: '', area: '', city: '', arrivalPreference: 'flexible' };
+const MAX_BUDGET_PAISA = 100_000_000;
 const PAKISTAN_CENTER = { latitude: 30.3753, longitude: 69.3451 };
 
 export default function NewTaskScreen() {
-  const params = useLocalSearchParams<{ categoryId?: string; problem?: string }>();
-  const [draft, setDraft] = useState<Draft>({ ...empty, categoryId: params.categoryId ?? '', title: params.problem?.slice(0, 120) ?? '', description: params.problem ?? '' });
+  const params = useLocalSearchParams<{ categoryId?: string; problem?: string; service?: string | string[] }>();
+  const service = parseServiceSlug(params.service);
+  const [draft, setDraft] = useState<Draft>({ ...empty, categoryId: params.categoryId ?? '', description: params.problem ?? '' });
+  const [draftReady, setDraftReady] = useState(false);
   const [locationSearch, setLocationSearch] = useState('');
   const [locations, setLocations] = useState<GeocodedPlace[]>([]);
   const [searching, setSearching] = useState(false);
@@ -48,28 +53,55 @@ export default function NewTaskScreen() {
   const [feedback, setFeedback] = useState<{ tone: 'error' | 'info' | 'success'; text: string } | null>(null);
   const [resolvingPin, setResolvingPin] = useState(false);
   const reverseRequest = React.useRef(0);
+  const appliedService = React.useRef<string | undefined>(undefined);
 
-  const categories = useQuery({ queryKey: ['categories'], queryFn: async () => (await typedApi.GET('/api/v2/categories')).data ?? [], meta: { persist: true } });
+  const categories = useQuery({
+    queryKey: ['categories'],
+    queryFn: async () => {
+      const { data, error } = await typedApi.GET('/api/v2/categories');
+      if (error) throw error;
+      return data ?? [];
+    },
+    meta: { persist: true },
+  });
+  const linkedCategory = service ? categories.data?.find((category) => category.slug === service) : undefined;
+  const selectedCategory = categories.data?.find((category) => category.id === draft.categoryId);
+  const description = draft.description.trim();
+  const savedTitle = draft.title.trim();
+  const title = (savedTitle.length >= 5 ? savedTitle : description.replace(/\s+/g, ' ')).slice(0, 120);
+  const budgetPaisa = draft.budget === '' ? null : Number(draft.budget) * 100;
+  const invalidBudget = budgetPaisa !== null && (!Number.isSafeInteger(budgetPaisa) || budgetPaisa < 0 || budgetPaisa > MAX_BUDGET_PAISA);
 
   useEffect(() => {
+    let active = true;
     void AsyncStorage.getItem(DRAFT_KEY).then((saved) => {
-      if (!saved) return;
-      setDraft((current) => {
-        const parsed = JSON.parse(saved) as Draft;
-        return {
-          ...parsed,
-          categoryId: params.categoryId ?? parsed.categoryId ?? current.categoryId,
-          title: params.problem?.slice(0, 120) ?? parsed.title ?? current.title,
-          description: params.problem ?? parsed.description ?? current.description,
-        };
-      });
+      if (!active || !saved) return;
+      const parsed = JSON.parse(saved) as Partial<Draft>;
+      if (!parsed || typeof parsed !== 'object') return;
+      setDraft((current) => ({
+        ...current,
+        ...parsed,
+        categoryId: params.categoryId ?? parsed.categoryId ?? current.categoryId,
+        title: params.problem ? '' : parsed.title ?? current.title,
+        description: params.problem ?? parsed.description ?? current.description,
+      }));
+    }).catch(() => undefined).finally(() => {
+      if (active) setDraftReady(true);
     });
+    return () => { active = false; };
   }, [params.categoryId, params.problem]);
 
   useEffect(() => {
+    if (!draftReady || !linkedCategory || appliedService.current === service) return;
+    appliedService.current = service;
+    setDraft((current) => ({ ...current, categoryId: linkedCategory.id }));
+  }, [draftReady, linkedCategory, service]);
+
+  useEffect(() => {
+    if (!draftReady) return;
     const timeout = setTimeout(() => void AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(draft)), 400);
     return () => clearTimeout(timeout);
-  }, [draft]);
+  }, [draft, draftReady]);
 
   useEffect(() => {
     const query = locationSearch.trim();
@@ -157,14 +189,14 @@ export default function NewTaskScreen() {
   };
 
   const submit = async () => {
+    if (invalidBudget) return;
     if (resolvingPin) {
       setFeedback({ tone: 'info', text: i18n.t('experience.post.waitPin') });
       return;
     }
     if (
       !draft.categoryId ||
-      draft.title.trim().length < 5 ||
-      draft.description.trim().length < 20 ||
+      description.length < 20 ||
       !draft.address ||
       !draft.area ||
       !draft.city ||
@@ -182,13 +214,12 @@ export default function NewTaskScreen() {
     setBusy(true);
     try {
       const imageKeys = await Promise.all(images.map((image) => uploadImage(image, 'task')));
-      const budgetPaisa = draft.budget ? Math.round(Number(draft.budget) * 100) : null;
       const { data, error } = await typedApi.POST('/api/v2/bookings', {
         headers: { 'Idempotency-Key': createIdempotencyKey() },
         body: {
           category_id: draft.categoryId,
-          title: draft.title.trim(),
-          description: draft.description.trim(),
+          title,
+          description,
           budget_paisa: budgetPaisa,
           image_keys: imageKeys,
           publish: true,
@@ -219,11 +250,11 @@ export default function NewTaskScreen() {
   const mapCenter = draft.latitude != null && draft.longitude != null
     ? { latitude: draft.latitude, longitude: draft.longitude }
     : PAKISTAN_CENTER;
-  const problemReady = Boolean(draft.categoryId && draft.title.trim().length >= 5 && draft.description.trim().length >= 20);
+  const problemReady = Boolean(draft.categoryId && description.length >= 20);
   const locationReady = Boolean(draft.address && draft.area && draft.city && draft.latitude != null && draft.longitude != null && !resolvingPin);
   const goTo = (next: 1 | 2 | 3) => {
     if (next === 2 && !problemReady) {
-      setFeedback({ tone: 'error', text: i18n.t('experience.post.problemRequired') });
+      setFeedback({ tone: 'error', text: i18n.t('taskStart.problemRequired') });
       return;
     }
     if (next === 3 && !locationReady) {
@@ -235,9 +266,11 @@ export default function NewTaskScreen() {
     void trackEvent('task_post_step', { step: next === 1 ? 'problem' : next === 2 ? 'location' : 'review', outcome: 'opened' });
   };
 
+  const feedbackMessage = feedback && <View accessibilityRole="alert" style={[styles.feedback, feedback.tone === 'error' && styles.feedbackError, feedback.tone === 'success' && styles.feedbackSuccess]}><Text style={styles.feedbackText}>{feedback.text}</Text></View>;
+
   return (
     <Screen topInset={false}>
-      <FadeIn><Text style={styles.eyebrow}>{i18n.t('experience.post.eyebrow')}</Text><Text style={styles.title}>{step === 1 ? i18n.t('experience.post.what') : step === 2 ? i18n.t('experience.post.where') : i18n.t('experience.post.reviewTitle')}</Text><Text style={styles.copy}>{i18n.t('experience.post.draftPrivacy')}</Text></FadeIn>
+      <FadeIn><Text accessibilityRole="header" style={styles.title}>{step === 1 ? i18n.t('taskStart.describeTitle') : step === 2 ? i18n.t('experience.post.where') : i18n.t('experience.post.reviewTitle')}</Text></FadeIn>
       <View accessibilityRole="tablist" style={styles.progress}>
         {([i18n.t('experience.post.problem'), i18n.t('experience.post.location'), i18n.t('experience.post.review')] as const).map((label, index) => {
           const value = (index + 1) as 1 | 2 | 3;
@@ -246,17 +279,22 @@ export default function NewTaskScreen() {
           return <TactilePressable key={label} accessibilityRole="tab" accessibilityState={{ selected: active }} onPress={() => value < step && goTo(value)} style={styles.progressItem}><View style={[styles.progressDot, (active || complete) && styles.progressDotActive]}>{complete ? <Check size={13} color={Theme.colors.white} /> : <Text style={[styles.progressNumber, active && styles.progressNumberActive]}>{value}</Text>}</View><Text style={[styles.progressLabel, active && styles.progressLabelActive]}>{label}</Text></TactilePressable>;
         })}
       </View>
-      {feedback && <View accessibilityRole="alert" style={[styles.feedback, feedback.tone === 'error' && styles.feedbackError, feedback.tone === 'success' && styles.feedbackSuccess]}><Text style={styles.feedbackText}>{feedback.text}</Text></View>}
+      {step !== 1 && feedbackMessage}
       {step === 1 && <FadeIn delay={60}>
         <Card variant="glass" style={styles.section}>
+          <Input label={i18n.t('experience.post.describe')} value={draft.description}
+            onChangeText={(value) => setDraft((current) => ({ ...current, description: value, title: '' }))}
+            placeholder={i18n.t('taskStart.describeExample')} multiline numberOfLines={4} maxLength={2000} />
           <Text style={styles.label}>{i18n.t('experience.post.service')}</Text>
-          <View style={styles.categories}>
+          {categories.isPending && <StateView title={i18n.t('experience.home.loading')} loading />}
+          {categories.isError && <StateView title={i18n.t('experience.home.unavailable')} onRetry={() => void categories.refetch()} />}
+          <View accessibilityRole="radiogroup" accessibilityLabel={i18n.t('experience.post.service')} style={styles.categories}>
             {categories.data?.map((category) => (
               <TactilePressable
                 key={category.id}
-                accessibilityRole="button"
+                accessibilityRole="radio"
                 accessibilityLabel={i18n.t(`categories.${category.slug}`, { defaultValue: category.name_en })}
-                accessibilityState={{ selected: draft.categoryId === category.id }}
+                aria-checked={draft.categoryId === category.id}
                 onPress={() => update('categoryId', category.id)}
                 style={[styles.chip, draft.categoryId === category.id && styles.active]}
               >
@@ -264,18 +302,12 @@ export default function NewTaskScreen() {
               </TactilePressable>
             ))}
           </View>
-          <Input label={i18n.t('experience.post.shortTitle')} value={draft.title} onChangeText={(value) => update('title', value)} placeholder={i18n.t('experience.post.titlePlaceholder')} maxLength={120} />
-          <Input label={i18n.t('experience.post.describe')} value={draft.description} onChangeText={(value) => update('description', value)} multiline numberOfLines={5} maxLength={2000} />
-          <Input label={i18n.t('experience.post.budget')} value={draft.budget} onChangeText={(value) => update('budget', value.replace(/\D/g, ''))} keyboardType="number-pad" />
+          {images.length > 0 && <View style={styles.images}>{images.map((image) => <Image key={image.uri} source={{ uri: image.uri }} style={styles.image} />)}</View>}
+          <Button title={i18n.t('taskStart.photoAction')} type="outline" size="sm" style={styles.photoAction}
+            icon={<Camera color={Theme.colors.primary} size={18} strokeWidth={1.8} accessible={false} />}
+            disabled={images.length >= 5} onPress={() => void pickTaskImages(5 - images.length).then((picked) => setImages((all) => [...all, ...picked])).catch(() => setFeedback({ tone: 'error', text: i18n.t('experience.post.photosError') }))} />
         </Card>
-        <Card style={styles.section}>
-          <View style={styles.sectionHeading}>
-            <View style={styles.sectionIcon}><Camera color={Theme.colors.primary} size={21} /></View>
-            <View><Text style={styles.sectionTitle}>{i18n.t('experience.post.showProblem')}</Text><Text style={styles.sectionCopy}>{i18n.t('experience.post.photoStatus', { count: images.length })}</Text></View>
-          </View>
-          <View style={styles.images}>{images.map((image) => <Image key={image.uri} source={{ uri: image.uri }} style={styles.image} />)}</View>
-          <Button title={i18n.t('experience.post.addPhotos')} type="outline" disabled={images.length >= 5} onPress={() => void pickTaskImages(5 - images.length).then((picked) => setImages((all) => [...all, ...picked])).catch(() => setFeedback({ tone: 'error', text: i18n.t('experience.post.photosError') }))} />
-        </Card>
+        {feedbackMessage}
         <Button title={i18n.t('experience.post.continueLocation')} size="lg" onPress={() => goTo(2)} style={styles.submit} />
       </FadeIn>}
 
@@ -345,14 +377,16 @@ export default function NewTaskScreen() {
       {step === 3 && <FadeIn delay={140}>
         <Card elevation="md" style={styles.section}>
           <View style={styles.reviewTop}><View style={styles.sectionIcon}><ShieldCheck color={Theme.colors.primary} size={21} /></View><View style={{ flex: 1 }}><Text style={styles.sectionTitle}>{i18n.t('experience.post.safetyTitle')}</Text><Text style={styles.sectionCopy}>{i18n.t('experience.post.safetyCopy')}</Text></View></View>
-          <ReviewRow label={i18n.t('experience.post.problem')} value={draft.title} onEdit={() => goTo(1)} />
-          <ReviewRow label={i18n.t('experience.post.service')} value={categories.data?.find((item) => item.id === draft.categoryId) ? i18n.t(`categories.${categories.data.find((item) => item.id === draft.categoryId)?.slug}`, { defaultValue: categories.data.find((item) => item.id === draft.categoryId)?.name_en }) : i18n.t('experience.post.selectedService')} onEdit={() => goTo(1)} />
+          <ReviewRow label={i18n.t('experience.post.problem')} value={description} onEdit={() => goTo(1)} />
+          <ReviewRow label={i18n.t('experience.post.service')} value={selectedCategory ? i18n.t(`categories.${selectedCategory.slug}`, { defaultValue: selectedCategory.name_en }) : i18n.t('experience.post.selectedService')} onEdit={() => goTo(1)} />
           <ReviewRow label={i18n.t('experience.post.location')} value={`${draft.area}, ${draft.city}`} onEdit={() => goTo(2)} />
           <ReviewRow label={i18n.t('experience.post.when')} value={draft.arrivalPreference === 'asap' ? i18n.t('experience.post.asap') : draft.arrivalPreference === 'today' ? i18n.t('experience.post.today') : draft.arrivalPreference === 'scheduled' ? i18n.t('experience.post.scheduled') : i18n.t('experience.post.flexible')} onEdit={() => goTo(2)} />
-          <ReviewRow label={i18n.t('experience.post.budget')} value={draft.budget ? `Rs ${Number(draft.budget).toLocaleString()}` : i18n.t('experience.post.openOffers')} onEdit={() => goTo(1)} />
+          <Input label={i18n.t('experience.post.budget')} value={draft.budget}
+            onChangeText={(value) => update('budget', value.replace(/\D/g, ''))} keyboardType="number-pad"
+            hint={i18n.t('taskStart.budgetHint')} error={invalidBudget ? i18n.t('taskStart.budgetLimit') : undefined} containerStyle={styles.budgetInput} />
           <View style={styles.privacyPanel}><ShieldCheck size={18} color={Theme.colors.primary} /><Text style={styles.privacyText}>{i18n.t('experience.post.providersPrivacy')}</Text></View>
         </Card>
-        <View style={styles.actions}><Button title={i18n.t('experience.post.back')} type="outline" onPress={() => goTo(2)} style={styles.actionButton} /><Button title={i18n.t('experience.post.postTask')} loading={busy} onPress={() => void submit()} style={styles.actionButton} /></View>
+        <View style={styles.actions}><Button title={i18n.t('experience.post.back')} type="outline" onPress={() => goTo(2)} style={styles.actionButton} /><Button title={i18n.t('experience.post.postTask')} loading={busy} disabled={invalidBudget} onPress={() => void submit()} style={styles.actionButton} /></View>
       </FadeIn>}
     </Screen>
   );
@@ -363,9 +397,7 @@ function ReviewRow({ label, value, onEdit }: { label: string; value: string; onE
 }
 
 const styles = StyleSheet.create({
-  eyebrow: { ...Theme.typography.overline, color: Theme.colors.primary },
-  title: { ...Theme.typography.h1, color: Theme.colors.textPrimary, marginTop: 4 },
-  copy: { ...Theme.typography.body, color: Theme.colors.textSecondary, marginTop: 8, marginBottom: Theme.spacing.xl },
+  title: { ...Theme.typography.h1, color: Theme.colors.textPrimary, marginTop: 4, marginBottom: Theme.spacing.md },
   progress: { flexDirection: 'row', marginBottom: Theme.spacing.lg, gap: Theme.spacing.lg },
   progressItem: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 7 },
   progressDot: { width: 26, height: 26, borderRadius: 13, backgroundColor: Theme.colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
@@ -381,7 +413,7 @@ const styles = StyleSheet.create({
   section: { padding: Theme.spacing.xl, marginBottom: Theme.spacing.md },
   label: { ...Theme.typography.overline, color: Theme.colors.textTertiary, marginBottom: 10 },
   categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: Theme.spacing.xl },
-  chip: { backgroundColor: Theme.colors.surfaceMuted, paddingHorizontal: 13, paddingVertical: 10, borderRadius: Theme.radius.full, borderWidth: 1, borderColor: Theme.colors.border },
+  chip: { minHeight: 44, justifyContent: 'center', backgroundColor: Theme.colors.surfaceMuted, paddingHorizontal: 13, paddingVertical: 10, borderRadius: Theme.radius.action, borderWidth: 1, borderColor: Theme.colors.border },
   chipText: { ...Theme.typography.caption, color: Theme.colors.textSecondary, fontWeight: '600' },
   active: { backgroundColor: Theme.colors.primaryMist, borderColor: 'rgba(7,94,84,0.35)' },
   activeText: { color: Theme.colors.primary, fontWeight: '700' },
@@ -406,6 +438,7 @@ const styles = StyleSheet.create({
   locationMeta: { ...Theme.typography.caption, color: Theme.colors.textSecondary, marginTop: 2 },
   images: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: Theme.spacing.md },
   image: { width: 76, height: 76, borderRadius: Theme.radius.md },
+  photoAction: { alignSelf: 'flex-start', maxWidth: '100%' },
   submit: { marginTop: Theme.spacing.sm },
   actions: { flexDirection: 'row', gap: Theme.spacing.md, marginTop: Theme.spacing.sm },
   actionButton: { flex: 1 },
@@ -415,6 +448,7 @@ const styles = StyleSheet.create({
   reviewValue: { ...Theme.typography.body, color: Theme.colors.textPrimary, marginTop: 2 },
   editButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   editText: { ...Theme.typography.caption, color: Theme.colors.primary, fontWeight: '700' },
+  budgetInput: { marginTop: Theme.spacing.lg, marginBottom: 0 },
   privacyPanel: { flexDirection: 'row', gap: Theme.spacing.sm, backgroundColor: Theme.colors.primaryMist, borderRadius: Theme.radius.md, padding: Theme.spacing.md, marginTop: Theme.spacing.lg },
   privacyText: { ...Theme.typography.bodySmall, color: Theme.colors.textPrimary, flex: 1 },
 });

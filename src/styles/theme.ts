@@ -1,10 +1,4 @@
-import { Platform } from 'react-native';
-
-const systemFont = Platform.select({
-  ios: 'System',
-  android: 'sans-serif',
-  web: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-});
+const uiFont = 'Roboto';
 
 export const Theme = {
   colors: {
@@ -62,20 +56,20 @@ export const Theme = {
   },
 
   typography: {
-    display: { fontFamily: systemFont, fontSize: 36, fontWeight: '700' as const, letterSpacing: -1.15, lineHeight: 42 },
-    h1: { fontFamily: systemFont, fontSize: 30, fontWeight: '700' as const, letterSpacing: -0.8, lineHeight: 36 },
-    h2: { fontFamily: systemFont, fontSize: 23, fontWeight: '700' as const, letterSpacing: -0.45, lineHeight: 29 },
-    h3: { fontFamily: systemFont, fontSize: 18, fontWeight: '600' as const, letterSpacing: -0.15, lineHeight: 24 },
-    body: { fontFamily: systemFont, fontSize: 16, fontWeight: '400' as const, letterSpacing: -0.1, lineHeight: 23 },
-    bodySmall: { fontFamily: systemFont, fontSize: 14, fontWeight: '400' as const, letterSpacing: -0.05, lineHeight: 20 },
-    caption: { fontFamily: systemFont, fontSize: 12, fontWeight: '500' as const, letterSpacing: 0.05, lineHeight: 16 },
-    metadata: { fontFamily: systemFont, fontSize: 11, fontWeight: '600' as const, letterSpacing: 0.2, lineHeight: 15 },
-    button: { fontFamily: systemFont, fontSize: 16, fontWeight: '600' as const, letterSpacing: -0.1, lineHeight: 20 },
-    overline: { fontFamily: systemFont, fontSize: 11, fontWeight: '700' as const, letterSpacing: 1.15, lineHeight: 16, textTransform: 'uppercase' as const },
+    display: { fontFamily: uiFont, fontSize: 36, fontWeight: '700' as const, letterSpacing: -1.15, lineHeight: 42 },
+    h1: { fontFamily: uiFont, fontSize: 30, fontWeight: '700' as const, letterSpacing: -0.8, lineHeight: 36 },
+    h2: { fontFamily: uiFont, fontSize: 23, fontWeight: '700' as const, letterSpacing: -0.45, lineHeight: 29 },
+    h3: { fontFamily: uiFont, fontSize: 18, fontWeight: '600' as const, letterSpacing: -0.15, lineHeight: 24 },
+    body: { fontFamily: uiFont, fontSize: 16, fontWeight: '400' as const, letterSpacing: -0.1, lineHeight: 23 },
+    bodySmall: { fontFamily: uiFont, fontSize: 14, fontWeight: '400' as const, letterSpacing: -0.05, lineHeight: 20 },
+    caption: { fontFamily: uiFont, fontSize: 12, fontWeight: '500' as const, letterSpacing: 0.05, lineHeight: 16 },
+    metadata: { fontFamily: uiFont, fontSize: 11, fontWeight: '600' as const, letterSpacing: 0.2, lineHeight: 15 },
+    button: { fontFamily: uiFont, fontSize: 16, fontWeight: '600' as const, letterSpacing: -0.1, lineHeight: 20 },
+    overline: { fontFamily: uiFont, fontSize: 11, fontWeight: '700' as const, letterSpacing: 1.15, lineHeight: 16, textTransform: 'uppercase' as const },
   },
 
   spacing: { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32, section: 40, hero: 48 },
-  radius: { xs: 8, sm: 12, md: 16, lg: 20, xl: 24, xxl: 30, sheet: 34, full: 999 },
+  radius: { xs: 8, sm: 12, action: 12, md: 16, lg: 20, xl: 24, xxl: 30, sheet: 34, full: 999 },
 
   shadows: {
     sm: { shadowColor: '#0B2D25', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 },

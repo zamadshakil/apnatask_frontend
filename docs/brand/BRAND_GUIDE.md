@@ -75,20 +75,32 @@ state through colour alone.
 
 ## Typography
 
-Use **Manrope** for the public website, operations console, campaigns, and
-Latin/Roman Urdu brand lockups:
+Use **Roboto** for the customer and provider app, public site, and operations
+console. Bundle it with each build so the interface can load it locally:
 
 - Display/wordmark basis: 800.
 - Headings: 700.
 - Controls: 600.
 - Body: 400–500.
 
-The native customer/provider application intentionally keeps the iOS/Android
-system font for familiar platform rendering, dynamic type, startup speed, and
-low-memory devices. The standalone wordmark and horizontal lockups are supplied
-as outlined Manrope ExtraBold vector masters; product UI may still use a live
-heavy system-font lockup where dynamic type or localization requires it. Retain
-the SIL Open Font License anywhere Manrope is distributed.
+The native app uses static faces and keeps system text scaling. Web uses the
+variable Roboto face and the browser supplies fallback glyphs where needed.
+The outlined vector artwork remains available for legacy assets. New interface
+lockups use the ApnaTask mark and live Roboto text. Keep the SIL Open Font
+License with each bundled font.
+
+## Interface styling
+
+Apply Apna Green to actions, Deep Green to navigation, Warm White to the page
+canvas, and white to content surfaces. Use 12px or 12dp corners on standard
+action controls and a minimum 44px or 44dp touch target. Use the same border
+and text colors across the app, public site, and admin console.
+
+Use outline vector icons for controls, locations, payments, progress, and
+verification. Never use emoji or typed symbols as icons. Give icon-only
+controls an accessible name and keep visible labels for important decisions.
+Use real task photos, meaningful diagrams, and aligned offer fields where they
+help someone act. Remove copy that repeats the heading or surrounding controls.
 
 ## Logo usage
 

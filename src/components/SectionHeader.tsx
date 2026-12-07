@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Typography';
 import { Theme } from '../styles/theme';
 
 export default function SectionHeader({ title, detail }: { title: string; detail?: string }) {

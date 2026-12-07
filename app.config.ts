@@ -90,6 +90,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     plugins: [
       'expo-router',
+      'expo-font',
       '@maplibre/maplibre-react-native',
       ['expo-secure-store', { configureAndroidBackup: true }],
       'expo-localization',

@@ -1,0 +1,27 @@
+.offer-review-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100% - 16px, 560px);
+  max-width: none;
+  max-height: 91dvh;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  color: #13211e;
+  background: transparent;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-family: Roboto, Arial, sans-serif;
+}
+.offer-review-sheet::backdrop { background: rgba(12, 32, 26, .48); }
+.offer-review-panel { border-radius: inherit; background: #fff; }
+.offer-review-content { padding: 0 20px max(20px, env(safe-area-inset-bottom)); }
+.offer-review-handle { min-height: 36px; display: grid; place-items: center; touch-action: none; cursor: grab; }
+.offer-review-handle:active { cursor: grabbing; }
+.offer-review-handle::before { content: ""; width: 36px; height: 4px; background: #81968d; border-radius: 4px; }
+.offer-review-heading { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.offer-review-heading h2 { margin: 0; font-size: 23px; line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
+.offer-review-close { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; color: #075b55; background: #fff; border: 1px solid #dce6e2; border-radius: 12px; cursor: pointer; }
+.offer-review-close:focus-visible { outline: 2px solid #075b55; outline-offset: 3px; }
+.offer-review-close:disabled { opacity: .55; cursor: default; }

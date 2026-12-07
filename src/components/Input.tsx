@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Animated, Platform, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { Animated, Platform, StyleProp, StyleSheet, TextInputProps, View, ViewStyle } from 'react-native';
+import { Text, TextInput } from './Typography';
 import { Theme } from '../styles/theme';
+import { useAppReducedMotion } from '../providers/MotionSettings';
+import { fadeTiming } from '../styles/motionPreset';
 
 interface InputProps extends TextInputProps {
   label: string;
@@ -12,10 +15,13 @@ interface InputProps extends TextInputProps {
 
 export default function Input({ label, error, hint, containerStyle, icon, style, onFocus, onBlur, multiline, ...props }: InputProps) {
   const [focused, setFocused] = useState(false);
+  const reduced = useAppReducedMotion();
   const focus = useRef(new Animated.Value(0)).current;
   const setFocus = (value: boolean) => {
     setFocused(value);
-    Animated.timing(focus, { toValue: value ? 1 : 0, duration: Theme.motion.quick, useNativeDriver: false }).start();
+    const target = value ? 1 : 0;
+    if (reduced) focus.setValue(target);
+    else Animated.timing(focus, { toValue: target, ...fadeTiming, useNativeDriver: false }).start();
   };
   const borderColor = error ? Theme.colors.error : focus.interpolate({ inputRange: [0, 1], outputRange: [Theme.colors.border, Theme.colors.primaryLight] });
 
@@ -26,6 +32,7 @@ export default function Input({ label, error, hint, containerStyle, icon, style,
         {icon && <View style={styles.iconWrapper}>{icon}</View>}
         <TextInput
           {...props}
+          accessibilityLabel={props.accessibilityLabel ?? label}
           multiline={multiline}
           style={[styles.input, multiline && styles.multilineInput, icon ? styles.inputWithIcon : null, style]}
           placeholderTextColor={Theme.colors.textTertiary}

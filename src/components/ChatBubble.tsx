@@ -1,6 +1,6 @@
-// src/components/ChatBubble.tsx — WhatsApp-style chat bubble with timestamps
 import React, { ReactNode } from 'react';
-import { StyleSheet, View, ViewStyle, Text } from 'react-native';
+import { StyleSheet, View, ViewStyle } from 'react-native';
+import { Text } from './Typography';
 import { Theme } from '../styles/theme';
 
 interface ChatBubbleProps {
@@ -44,7 +44,6 @@ export default function ChatBubble({
         {timestamp && (
           <View style={styles.timestampRow}>
             <Text style={styles.timestamp}>{timestamp}</Text>
-            {sent && <Text style={styles.readReceipt}>✓✓</Text>}
           </View>
         )}
       </View>
@@ -106,9 +105,5 @@ const styles = StyleSheet.create({
   timestamp: {
     fontSize: 11,
     color: Theme.colors.textTertiary,
-  },
-  readReceipt: {
-    fontSize: 11,
-    color: Theme.colors.verified,
   },
 });

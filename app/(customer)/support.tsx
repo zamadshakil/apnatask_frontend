@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Headphones, LockKeyhole, MessageCircleMore } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Text } from '../../src/components/Typography';
 import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
 import Input from '../../src/components/Input';

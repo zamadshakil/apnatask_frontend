@@ -1,7 +1,8 @@
 import { Camera, Map as LibreMap, Marker } from '@maplibre/maplibre-react-native';
 import { MapPin } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Text } from '../Typography';
 import { runtime } from '../../config/runtime';
 import { Theme } from '../../styles/theme';
 import type { DynamicMapProps } from './DynamicMap.types';

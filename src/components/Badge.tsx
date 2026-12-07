@@ -1,6 +1,8 @@
 // src/components/Badge.tsx — Status and verification badges
 import React from 'react';
-import { StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { StyleSheet, View, ViewStyle } from 'react-native';
+import { ShieldCheck } from 'lucide-react-native';
+import { Text } from './Typography';
 import { Theme } from '../styles/theme';
 
 interface BadgeProps {
@@ -29,7 +31,7 @@ export default function Badge({ label, variant = 'neutral', size = 'sm', style }
       { backgroundColor: colors.bg, borderColor: colors.border },
       style,
     ]}>
-      {variant === 'verified' && <Text style={styles.icon}>✓</Text>}
+      {variant === 'verified' && <ShieldCheck size={size === 'md' ? 15 : 13} color={colors.text} strokeWidth={1.8} accessible={false} />}
       <Text style={[
         styles.text,
         size === 'md' && styles.textMd,
@@ -54,10 +56,6 @@ const styles = StyleSheet.create({
   badgeMd: {
     paddingHorizontal: 12,
     paddingVertical: 5,
-  },
-  icon: {
-    fontSize: 10,
-    fontWeight: '700',
   },
   text: {
     fontSize: 11,

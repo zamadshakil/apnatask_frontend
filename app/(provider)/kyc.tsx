@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { Camera, CreditCard, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, Image, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, StyleSheet, View } from 'react-native';
+import { Text } from '../../src/components/Typography';
 import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
 import Input from '../../src/components/Input';
@@ -35,7 +36,7 @@ export default function KycScreen() {
       Alert.alert('Submitted for review', 'We’ll notify you after the manual review.');
       router.replace('/(customer)/(tabs)/account');
     } catch {
-      Alert.alert('KYC not submitted', 'Your images remain only on this device. Please retry securely.');
+      Alert.alert('KYC not submitted', 'Some documents may already be in private storage. Retry submission here or contact support.');
     } finally {
       setBusy(false);
     }

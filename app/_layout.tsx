@@ -3,6 +3,8 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { AppProviders } from '../src/providers/AppProviders';
+import { Fonts } from '../src/providers/Fonts';
+import { MotionSettings, useAppReducedMotion } from '../src/providers/MotionSettings';
 import { runtime } from '../src/config/runtime';
 import { Theme } from '../src/styles/theme';
 
@@ -28,11 +30,12 @@ Sentry.init({
   },
 });
 
-function RootLayout() {
+function Navigation() {
+  const reduced = useAppReducedMotion();
   return (
-    <AppProviders>
+    <>
       <StatusBar style="auto" />
-      <Stack screenOptions={{ animation: 'fade', contentStyle: { backgroundColor: Theme.colors.background }, headerShadowVisible: false }}>
+      <Stack screenOptions={{ animation: reduced ? 'none' : 'fade', contentStyle: { backgroundColor: Theme.colors.background }, headerShadowVisible: false }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(customer)" options={{ headerShown: false }} />
@@ -40,7 +43,19 @@ function RootLayout() {
         <Stack.Screen name="provider" options={{ headerShown: false }} />
         <Stack.Screen name="(public)" options={{ headerShown: false }} />
       </Stack>
-    </AppProviders>
+    </>
+  );
+}
+
+function RootLayout() {
+  return (
+    <Fonts>
+      <MotionSettings>
+        <AppProviders>
+          <Navigation />
+        </AppProviders>
+      </MotionSettings>
+    </Fonts>
   );
 }
 

@@ -1,7 +1,7 @@
 export const formatPkr = (paisa: number | null | undefined) =>
   paisa == null
     ? 'Price open'
-    : new Intl.NumberFormat('en-PK', { style: 'currency', currency: 'PKR', maximumFractionDigits: 0 }).format(paisa / 100);
+    : new Intl.NumberFormat('en-PK', { style: 'currency', currency: 'PKR', minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(paisa / 100);
 
 export function normalizePakistanPhone(input: string): string {
   const digits = input.replace(/\D/g, '');

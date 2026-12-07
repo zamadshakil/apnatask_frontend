@@ -1,7 +1,8 @@
 import { BlurView } from 'expo-blur';
 import { Tabs } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
+import { Text } from './Typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme } from '../styles/theme';
 

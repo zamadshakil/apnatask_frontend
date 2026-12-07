@@ -157,6 +157,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/admin/kyc/{application_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Kyc Documents */
+        post: operations["open_kyc_documents_api_v2_admin_kyc__application_id__documents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/admin/kyc/{application_id}/decision": {
         parameters: {
             query?: never;
@@ -854,7 +871,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List Service Areas */
+        get: operations["list_service_areas_api_v2_admin_service_areas_get"];
         put?: never;
         /** Create Or Update Service Area */
         post: operations["create_or_update_service_area_api_v2_admin_service_areas_post"];
@@ -1502,6 +1520,8 @@ export interface components {
             enabled: boolean;
             /** Emergency Disabled Reason */
             emergency_disabled_reason?: string | null;
+            /** Reason */
+            reason?: string | null;
         };
         /** SupportTicketRequest */
         SupportTicketRequest: {
@@ -1891,6 +1911,39 @@ export interface operations {
             };
         };
     };
+    open_kyc_documents_api_v2_admin_kyc__application_id__documents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     decide_kyc_api_v2_admin_kyc__application_id__decision_post: {
         parameters: {
             query?: never;
@@ -2130,7 +2183,10 @@ export interface operations {
     };
     accept_bid_api_v2_bookings__booking_id__bids__bid_id__accept_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Revision timestamp from the offer being reviewed. */
+                expected_updated_at?: string | null;
+            };
             header?: {
                 "Idempotency-Key"?: string | null;
             };
@@ -3292,6 +3348,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_service_areas_api_v2_admin_service_areas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

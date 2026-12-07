@@ -1,4 +1,5 @@
-import { StyleProp, StyleSheet, Text, TextStyle, View } from 'react-native';
+import { StyleProp, StyleSheet, TextStyle, View } from 'react-native';
+import { Text } from '../Typography';
 
 import { Theme } from '../../styles/theme';
 import { ApnaTaskMark, ApnaTaskMarkMode } from './ApnaTaskMark';

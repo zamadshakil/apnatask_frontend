@@ -1,7 +1,8 @@
 import { Link } from 'expo-router';
 import { BadgeCheck, ChevronRight, CircleUserRound, ShieldCheck, UserRoundCog } from 'lucide-react-native';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../../../src/components/Typography';
 import Button from '../../../src/components/Button';
 import Card from '../../../src/components/Card';
 import { FadeIn } from '../../../src/components/Motion';

@@ -1,5 +1,76 @@
-import { useLocalSearchParams } from 'expo-router'; import Head from 'expo-router/head'; import React from 'react'; import { StyleSheet, Text, View } from 'react-native'; import { Screen } from '../../../../src/components/Screen'; import { Theme } from '../../../../src/styles/theme';
-const labels:Record<string,string>={plumbing:'Plumbers',electrical:'Electricians',cleaning:'Cleaners','ac-repair':'AC repair providers',carpentry:'Carpenters',painting:'Painters','appliance-repair':'Appliance repair providers'};
-export function generateStaticParams(){const cities=['karachi','lahore','islamabad','rawalpindi','faisalabad','multan','peshawar','quetta'];return cities.flatMap(city=>Object.keys(labels).map(category=>({city,category})))}
-export default function ServiceLanding(){const{city,category}=useLocalSearchParams<{city:string;category:string}>();const cityName=city?.split('-').map(word=>word[0]?.toUpperCase()+word.slice(1)).join(' ')||'Pakistan';const service=labels[category]??'Home service providers';const title=`${service} in ${cityName} | ApnaTask`;return <><Head><title>{title}</title><meta name="description" content={`Post a task and receive offers from KYC-reviewed ${service.toLowerCase()} near ${cityName}. Exact addresses stay private until selection.`}/></Head><Screen><View style={styles.hero}><Text style={styles.kicker}>APNATASK · PAKISTAN</Text><Text style={styles.title}>{service} in {cityName}</Text><Text style={styles.copy}>Describe the work, compare private offers, and select a reviewed local provider. Pay cash only after the work is completed.</Text></View><Text style={styles.heading}>Safer local hiring</Text><Text style={styles.body}>Providers see only your approximate locality before selection. Your exact address and phone are revealed solely to the provider you choose. Every job supports reporting, blocking, completion confirmation, and reviews.</Text></Screen></>}
-const styles=StyleSheet.create({hero:{backgroundColor:Theme.colors.primary,borderRadius:24,padding:28,marginTop:20},kicker:{color:'#A7F3D0',fontWeight:'800'},title:{color:'#fff',fontSize:38,fontWeight:'900',marginVertical:18},copy:{color:'#D1FAE5',fontSize:17,lineHeight:26},heading:{...Theme.typography.h2,marginTop:28},body:{...Theme.typography.body,color:Theme.colors.textSecondary,marginTop:8}});
+import { Link, useLocalSearchParams } from 'expo-router';
+import Head from 'expo-router/head';
+import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../../../../src/components/Typography';
+import { Screen } from '../../../../src/components/Screen';
+import { Theme } from '../../../../src/styles/theme';
+
+const services: Record<string, { en: string; roman: string }> = {
+  plumbing: { en: 'Plumbing', roman: 'Nal ka kaam' },
+  electrical: { en: 'Electrical work', roman: 'Bijli ka kaam' },
+  cleaning: { en: 'Cleaning', roman: 'Safai' },
+  'ac-repair': { en: 'AC repair', roman: 'AC ki marammat' },
+  carpentry: { en: 'Carpentry', roman: 'Lakri ka kaam' },
+  painting: { en: 'Painting', roman: 'Rang ka kaam' },
+  'appliance-repair': { en: 'Appliance repair', roman: 'Gharelu machines ki marammat' },
+};
+
+export function generateStaticParams() {
+  return Object.keys(services).map(category => ({ city: 'lahore', category }));
+}
+
+export default function ServiceLanding() {
+  const { city, category } = useLocalSearchParams<{ city: string; category: string }>();
+  const { i18n } = useTranslation();
+  const roman = i18n.language === 'ur-Latn';
+  const service = services[category];
+  const requestedLaunchService = city?.toLowerCase() === 'lahore' && service;
+  const title = requestedLaunchService
+    ? (roman ? `Lahore mein ${service.roman}` : `${service.en} in Lahore`)
+    : (roman ? 'ApnaTask ki service coverage' : 'ApnaTask service coverage');
+  const description = requestedLaunchService
+    ? (roman ? 'Lahore se shuru kar rahe hain. Offers apne area mein providers ki availability par depend karti hain.'
+      : 'ApnaTask is starting in Lahore. Offers depend on provider availability in your neighbourhood.')
+    : (roman ? 'Pehla beta Lahore ke liye tayyar ho raha hai.' : 'The first beta is planned for Lahore.');
+
+  return (
+    <>
+      <Head>
+        <title>{title} | ApnaTask</title>
+        <meta name="description" content={description} />
+        {!requestedLaunchService && <meta name="robots" content="noindex, follow" />}
+      </Head>
+      <Screen>
+        <View style={styles.body}>
+          <Text style={styles.eyebrow}>APNATASK</Text>
+          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+          <Text style={styles.copy}>{description}</Text>
+          {requestedLaunchService ? (
+            <>
+              <Text style={styles.copy}>{roman
+                ? 'Apna kaam batayein, private offers compare karein, aur kaam poora hone par cash dein.'
+                : 'Describe the work, compare private offers, and pay cash after the job is complete.'}</Text>
+              <Link style={styles.link} href={{ pathname: '/', params: { intent: 'customer' } }}>
+                {roman ? 'ApnaTask kholein' : 'Open ApnaTask'}
+              </Link>
+            </>
+          ) : (
+            <Link style={styles.link} href={{ pathname: '/services/[city]/[category]', params: { city: 'lahore', category: 'plumbing' } }}>
+              {roman ? 'Lahore ki service dekhein' : 'See Lahore coverage'}
+            </Link>
+          )}
+        </View>
+      </Screen>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { marginVertical: 24, padding: 24, maxWidth: 680, borderRadius: 24, backgroundColor: Theme.colors.primaryMist, gap: 16 },
+  eyebrow: { ...Theme.typography.caption, color: Theme.colors.primary, fontWeight: '800' },
+  title: { ...Theme.typography.h1, color: Theme.colors.textPrimary },
+  copy: { ...Theme.typography.body, color: Theme.colors.textSecondary },
+  link: { ...Theme.typography.body, color: Theme.colors.primary, fontWeight: '700', textDecorationLine: 'underline', paddingVertical: 12 },
+});

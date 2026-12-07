@@ -1,6 +1,7 @@
 // src/components/Header.tsx — Branded app header (WhatsApp-style)
 import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, StatusBar } from 'react-native';
+import { StyleSheet, View, TouchableOpacity, StatusBar } from 'react-native';
+import { Text } from './Typography';
 import { Theme } from '../styles/theme';
 
 interface HeaderProps {

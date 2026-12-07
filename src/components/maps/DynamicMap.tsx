@@ -1,5 +1,6 @@
 import React from 'react';
-import { Text } from 'react-native';
+import {  } from 'react-native';
+import { Text } from '../Typography';
 import type { DynamicMapProps } from './DynamicMap.types';
 import { useTranslation } from 'react-i18next';
 

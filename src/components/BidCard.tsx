@@ -1,6 +1,7 @@
 // src/components/BidCard.tsx — Premium bid display card for negotiation
 import React from 'react';
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, TouchableOpacity } from 'react-native';
+import { Text } from './Typography';
 import { Theme } from '../styles/theme';
 import Badge from './Badge';
 

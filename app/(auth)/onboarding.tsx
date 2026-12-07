@@ -2,7 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../../src/components/Typography';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import Button from '../../src/components/Button';
@@ -14,14 +15,13 @@ import { ProfileSaveTimeout, useSession } from '../../src/providers/AuthProvider
 import { createIdempotencyKey } from '../../src/services/api';
 import { Theme } from '../../src/styles/theme';
 import i18n, { setLocale, type SupportedLocale } from '../../src/i18n';
-import { parseEntryIntent } from '../../src/navigation/entryIntent';
+import { type EntryQuery, parseEntryQuery } from '../../src/navigation/entryIntent';
 
 const schema = z.object({ displayName: z.string().trim().min(2).max(100), locale: z.enum(['en', 'ur-Latn']) });
 type FormData = z.infer<typeof schema>;
 
 export default function Onboarding() {
-  const params = useLocalSearchParams<{ intent?: string | string[] }>();
-  const intent = parseEntryIntent(params.intent);
+  const entry = parseEntryQuery(useLocalSearchParams<EntryQuery>());
   const { createProfile, session, loading } = useSession();
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
@@ -34,7 +34,7 @@ export default function Onboarding() {
   const submit = handleSubmit(async (values) => {
     if (submitting.current) return;
     if (!session) {
-      router.replace({ pathname: '/(auth)/phone', params: { intent } });
+      router.replace({ pathname: '/(auth)/phone', params: entry });
       return;
     }
 
@@ -48,7 +48,7 @@ export default function Onboarding() {
         ? attempt.key : createIdempotencyKey();
       lastAttempt.current = { ...values, userId, key };
       await createProfile({ display_name: values.displayName, locale: values.locale, is_adult: true }, key);
-      router.replace({ pathname: '/', params: { intent } });
+      router.replace({ pathname: '/', params: entry });
     } catch (error) {
       setFeedback(error instanceof ProfileSaveTimeout ? 'onboarding.saveTimeout' : 'onboarding.saveError');
     } finally {
