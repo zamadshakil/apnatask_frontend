@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Headphones, LockKeyhole, MessageCircleMore } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../../src/components/Typography';
 import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
@@ -9,16 +9,18 @@ import Input from '../../src/components/Input';
 import { FadeIn } from '../../src/components/Motion';
 import { Screen } from '../../src/components/Screen';
 import { createIdempotencyKey, typedApi } from '../../src/services/api';
+import { useDialog } from '../../src/components/Dialog';
 import { Theme } from '../../src/styles/theme';
 
 export default function SupportScreen() {
+  const dialog = useDialog();
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const submit = async () => {
-    if (subject.trim().length < 3 || description.trim().length < 10) return Alert.alert('More detail needed', 'Add a clear subject and description.');
+    if (subject.trim().length < 3 || description.trim().length < 10) return void dialog.alert('More detail needed', 'Add a clear subject and description.');
     setBusy(true);
     setErrorMessage(null);
     try {
@@ -27,7 +29,7 @@ export default function SupportScreen() {
         body: { subject: subject.trim(), description: description.trim(), priority: 'normal' },
       });
       if (error) throw new Error('The support service rejected this request.');
-      Alert.alert('Support ticket created', 'Our team will respond in the app.');
+      void dialog.alert('Support ticket created', 'Our team will respond in the app.');
       router.back();
     } catch {
       setErrorMessage('Ticket not created. Check your connection and retry.');

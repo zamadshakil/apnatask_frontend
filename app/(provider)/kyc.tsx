@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Camera, CreditCard, LockKeyhole, ShieldCheck, UserRound } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { Text } from '../../src/components/Typography';
 import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
@@ -11,6 +11,7 @@ import { Screen } from '../../src/components/Screen';
 import { useSession } from '../../src/providers/AuthProvider';
 import { createIdempotencyKey, typedApi } from '../../src/services/api';
 import { pickTaskImages, PreparedImage, uploadImage } from '../../src/services/uploads';
+import { useDialog } from '../../src/components/Dialog';
 import { Theme } from '../../src/styles/theme';
 type Slot = 'front' | 'back' | 'selfie';
 const documentSlots: { slot: Slot; label: string; detail: string; icon: typeof CreditCard }[] = [
@@ -20,23 +21,24 @@ const documentSlots: { slot: Slot; label: string; detail: string; icon: typeof C
 ];
 
 export default function KycScreen() {
+  const dialog = useDialog();
   const { refresh } = useSession();
   const [last4, setLast4] = useState('');
   const [files, setFiles] = useState<Partial<Record<Slot, PreparedImage>>>({});
   const [busy, setBusy] = useState(false);
   const pick = async (slot: Slot) => { const image = (await pickTaskImages(1))[0]; if (image) setFiles((value) => ({ ...value, [slot]: image })); };
   const submit = async () => {
-    if (!/^\d{4}$/.test(last4) || !files.front || !files.back || !files.selfie) return Alert.alert('Documents required', 'Add both CNIC sides, a current selfie, and the last four CNIC digits.');
+    if (!/^\d{4}$/.test(last4) || !files.front || !files.back || !files.selfie) return void dialog.alert('Documents required', 'Add both CNIC sides, a current selfie, and the last four CNIC digits.');
     setBusy(true);
     try {
       const [front, back, selfie] = await Promise.all([uploadImage(files.front, 'kyc'), uploadImage(files.back, 'kyc'), uploadImage(files.selfie, 'kyc')]);
       const { error } = await typedApi.POST('/api/v2/provider/kyc', { headers: { 'Idempotency-Key': createIdempotencyKey() }, body: { cnic_last4: last4, cnic_front_key: front, cnic_back_key: back, selfie_key: selfie, consent: true } });
       if (error) throw error;
       await refresh();
-      Alert.alert('Submitted for review', 'We’ll notify you after the manual review.');
+      void dialog.alert('Submitted for review', 'We’ll notify you after the manual review.');
       router.replace('/(customer)/(tabs)/account');
     } catch {
-      Alert.alert('KYC not submitted', 'Some documents may already be in private storage. Retry submission here or contact support.');
+      void dialog.alert('KYC not submitted', 'Some documents may already be in private storage. Retry submission here or contact support.');
     } finally {
       setBusy(false);
     }

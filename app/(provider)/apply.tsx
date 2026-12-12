@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { BadgeCheck, BriefcaseBusiness, Check, Sparkles } from 'lucide-react-native';
 import React, { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../../src/components/Typography';
 import Button from '../../src/components/Button';
 import Card from '../../src/components/Card';
@@ -11,19 +11,21 @@ import { FadeIn } from '../../src/components/Motion';
 import { Screen } from '../../src/components/Screen';
 import TactilePressable from '../../src/components/TactilePressable';
 import { createIdempotencyKey, typedApi } from '../../src/services/api';
+import { useDialog } from '../../src/components/Dialog';
 import { Theme } from '../../src/styles/theme';
 
 export default function ProviderApply() {
+  const dialog = useDialog();
   const [selected, setSelected] = useState<string[]>([]);
   const [bio, setBio] = useState('');
   const [busy, setBusy] = useState(false);
   const query = useQuery({ queryKey: ['categories'], queryFn: async () => (await typedApi.GET('/api/v2/categories')).data ?? [], meta: { persist: true } });
   const submit = async () => {
-    if (!selected.length) return Alert.alert('Choose a service', 'Select at least one service you can provide.');
+    if (!selected.length) return void dialog.alert('Choose a service', 'Select at least one service you can provide.');
     setBusy(true);
     const { error } = await typedApi.POST('/api/v2/provider-mode', { headers: { 'Idempotency-Key': createIdempotencyKey() }, body: { category_ids: selected, bio, service_radius_km: 15 } });
     setBusy(false);
-    if (error) return Alert.alert('Application not saved', 'Please check the details and retry.');
+    if (error) return void dialog.alert('Application not saved', 'Please check the details and retry.');
     router.push('/(provider)/kyc');
   };
   return (

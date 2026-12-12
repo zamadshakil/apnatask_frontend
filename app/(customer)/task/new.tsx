@@ -17,6 +17,7 @@ import { createIdempotencyKey, typedApi } from '../../../src/services/api';
 import { trackEvent } from '../../../src/services/analytics';
 import { isOnline } from '../../../src/services/connectivity';
 import { GeocodedPlace, mapService } from '../../../src/services/maps';
+import { addressPayload, hasPin, pinSummary } from '../../../src/utils/taskLocation';
 import { pickTaskImages, PreparedImage, uploadImage } from '../../../src/services/uploads';
 import { Theme } from '../../../src/styles/theme';
 import i18n from '../../../src/i18n';
@@ -53,6 +54,7 @@ export default function NewTaskScreen() {
   const [feedback, setFeedback] = useState<{ tone: 'error' | 'info' | 'success'; text: string } | null>(null);
   const [resolvingPin, setResolvingPin] = useState(false);
   const reverseRequest = React.useRef(0);
+  const triedAutoLocate = React.useRef(false);
   const appliedService = React.useRef<string | undefined>(undefined);
 
   const categories = useQuery({
@@ -140,12 +142,8 @@ export default function NewTaskScreen() {
         return;
       }
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const place = await mapService.reverse(current.coords);
-      setDraft((value) => ({ ...value, ...place }));
       clearSearch();
-      if (!place.address) {
-        setFeedback({ tone: 'info', text: i18n.t('experience.post.pinImprecise') });
-      }
+      await movePin({ latitude: current.coords.latitude, longitude: current.coords.longitude });
     } catch {
       setFeedback({ tone: 'error', text: i18n.t('experience.post.locationUnavailable') });
     }
@@ -166,23 +164,19 @@ export default function NewTaskScreen() {
   const movePin = async (coordinate: { latitude: number; longitude: number }) => {
     const requestId = ++reverseRequest.current;
     setResolvingPin(true);
-    setDraft((value) => ({ ...value, ...coordinate }));
+    setFeedback(null);
+    setDraft((value) => ({ ...value, ...coordinate, address: '', area: '', city: '' }));
     try {
       const place = await mapService.reverse(coordinate);
       if (reverseRequest.current !== requestId) return;
-      if (!place.address || !place.city) throw new Error('No address returned for this pin');
       setDraft((value) => ({
         ...value,
         address: place.address.trim(),
         area: place.area.trim(),
         city: place.city.trim(),
-        latitude: coordinate.latitude,
-        longitude: coordinate.longitude,
       }));
     } catch {
-      if (reverseRequest.current === requestId) {
-        setFeedback({ tone: 'error', text: i18n.t('experience.post.pinNotFound') });
-      }
+      // No area name is fine: the pin itself is the location.
     } finally {
       if (reverseRequest.current === requestId) setResolvingPin(false);
     }
@@ -190,19 +184,7 @@ export default function NewTaskScreen() {
 
   const submit = async () => {
     if (invalidBudget) return;
-    if (resolvingPin) {
-      setFeedback({ tone: 'info', text: i18n.t('experience.post.waitPin') });
-      return;
-    }
-    if (
-      !draft.categoryId ||
-      description.length < 20 ||
-      !draft.address ||
-      !draft.area ||
-      !draft.city ||
-      draft.latitude == null ||
-      draft.longitude == null
-    ) {
+    if (!draft.categoryId || description.length < 20 || !hasPin(draft)) {
       setFeedback({ tone: 'error', text: i18n.t('experience.post.required') });
       return;
     }
@@ -224,14 +206,7 @@ export default function NewTaskScreen() {
           image_keys: imageKeys,
           publish: true,
           arrival_preference: draft.arrivalPreference,
-          address: {
-            label: 'Task address',
-            address_line: draft.address.trim(),
-            area: draft.area.trim(),
-            city: draft.city.trim(),
-            latitude: draft.latitude,
-            longitude: draft.longitude,
-          },
+          address: addressPayload(draft),
         },
       });
       if (error || !data) throw new Error('The task could not be posted.');
@@ -245,13 +220,21 @@ export default function NewTaskScreen() {
     }
   };
 
-  const locationLabel = draft.address || 'No location selected';
-  const locationMeta = [draft.area, draft.city].filter(Boolean).join(' · ');
+  const pinned = hasPin(draft);
+  const locationLabel = pinned ? draft.address || pinSummary(draft, i18n.t('everyday.pinnedLocation')) : i18n.t('everyday.pinHint');
+  const areaSummary = pinSummary(draft, '');
+  const locationMeta = pinned && draft.address && draft.address !== areaSummary ? areaSummary : '';
   const mapCenter = draft.latitude != null && draft.longitude != null
     ? { latitude: draft.latitude, longitude: draft.longitude }
     : PAKISTAN_CENTER;
   const problemReady = Boolean(draft.categoryId && description.length >= 20);
-  const locationReady = Boolean(draft.address && draft.area && draft.city && draft.latitude != null && draft.longitude != null && !resolvingPin);
+  const locationReady = pinned;
+  useEffect(() => {
+    // Opening the location step tries GPS once; refusal just leaves the map.
+    if (step !== 2 || pinned || triedAutoLocate.current) return;
+    triedAutoLocate.current = true;
+    void locate();
+  }, [step, pinned]);
   const goTo = (next: 1 | 2 | 3) => {
     if (next === 2 && !problemReady) {
       setFeedback({ tone: 'error', text: i18n.t('taskStart.problemRequired') });

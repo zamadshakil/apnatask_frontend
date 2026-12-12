@@ -1,5 +1,6 @@
 import { assignedToProvider, liveQueryOptions, problemDetail } from '../../src/utils/marketplace';
 import { flowFixes } from '../../src/i18n/flowFixes';
+import { everyday } from '../../src/i18n/everyday';
 
 test('provider assignments never include own customer work assigned to someone else', () => {
   const items = [{ id: 'mine', selected_provider_id: 'provider-one' }, { id: 'customer-task', selected_provider_id: 'provider-two' }, { id: 'open', selected_provider_id: null }];
@@ -21,4 +22,8 @@ test('problem errors show useful details without rendering arbitrary objects', (
 test('English and Roman Urdu cover the same new states', () => {
   expect(Object.keys(flowFixes.en)).toEqual(Object.keys(flowFixes['ur-Latn']));
   expect(Object.keys(flowFixes.en.timeline)).toEqual(Object.keys(flowFixes['ur-Latn'].timeline));
+});
+
+test('English and Roman Urdu cover the same everyday wording', () => {
+  expect(Object.keys(everyday.en)).toEqual(Object.keys(everyday['ur-Latn']));
 });

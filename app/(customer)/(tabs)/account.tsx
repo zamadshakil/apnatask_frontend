@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { Bell, BriefcaseBusiness, ChevronRight, Download, Headphones, LogOut, ShieldCheck, Trash2 } from 'lucide-react-native';
 import React from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Text } from '../../../src/components/Typography';
 import Button from '../../../src/components/Button';
 import Card from '../../../src/components/Card';
@@ -11,7 +11,9 @@ import TactilePressable from '../../../src/components/TactilePressable';
 import { useSession } from '../../../src/providers/AuthProvider';
 import { createIdempotencyKey, typedApi } from '../../../src/services/api';
 import { enablePushNotifications } from '../../../src/services/notifications';
+import { useDialog } from '../../../src/components/Dialog';
 import { Theme } from '../../../src/styles/theme';
+import i18n from '../../../src/i18n';
 
 function SettingsRow({ icon: Icon, title, detail, danger, onPress }: { icon: React.ComponentType<{ color?: string; size?: number; strokeWidth?: number }>; title: string; detail?: string; danger?: boolean; onPress: () => void }) {
   const color = danger ? Theme.colors.error : Theme.colors.primary;
@@ -22,8 +24,37 @@ export default function AccountScreen() {
   const { user, signOut } = useSession();
   const providerApproved = user?.capabilities.includes('provider');
   const initials = user?.display_name?.split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase() ?? 'AT';
-  const exportData = async () => { const { error } = await typedApi.POST('/api/v2/account/export', { headers: { 'Idempotency-Key': createIdempotencyKey() } }); Alert.alert(error ? 'Request failed' : 'Export requested', error ? 'Please retry.' : 'We’ll notify you when your secure export is ready.'); };
-  const deleteAccount = () => Alert.alert('Delete account?', 'Active or disputed tasks must be resolved first. This starts the permanent deletion process.', [{ text: 'Keep account', style: 'cancel' }, { text: 'Request deletion', style: 'destructive', onPress: () => void typedApi.POST('/api/v2/account/deletion', { headers: { 'Idempotency-Key': createIdempotencyKey() } }).then(({ error }) => Alert.alert(error ? 'Deletion not started' : 'Deletion requested', error ? 'Resolve active tasks or contact support.' : 'You will receive confirmation when deletion is complete.')) }]);
+  const dialog = useDialog();
+  const exportData = async () => {
+    const { error } = await typedApi.POST('/api/v2/account/export', { headers: { 'Idempotency-Key': createIdempotencyKey() } });
+    await dialog.alert(i18n.t(error ? 'everyday.exportFailed' : 'everyday.exportRequested'));
+  };
+  const deleteAccount = async () => {
+    const confirmed = await dialog.confirm({
+      title: i18n.t('everyday.deleteTitle'), message: i18n.t('everyday.deleteMessage'),
+      confirmLabel: i18n.t('everyday.deleteConfirm'), cancelLabel: i18n.t('everyday.keepAccount'), destructive: true,
+    });
+    if (!confirmed) return;
+    const { error } = await typedApi.POST('/api/v2/account/deletion', { headers: { 'Idempotency-Key': createIdempotencyKey() } });
+    await dialog.alert(i18n.t(error ? 'everyday.deleteFailed' : 'everyday.deleteRequested'));
+    if (!error) await signOut();
+  };
+  const enableNotifications = async () => {
+    if (Platform.OS === 'web') return dialog.alert(i18n.t('everyday.notificationsWeb'));
+    try {
+      await enablePushNotifications();
+      await dialog.alert(i18n.t('everyday.notificationsOn'));
+    } catch (error) {
+      await dialog.alert(i18n.t('everyday.notificationsFailed'), error instanceof Error ? error.message : undefined);
+    }
+  };
+  const confirmSignOut = async () => {
+    const confirmed = await dialog.confirm({
+      title: i18n.t('everyday.signOut'), message: i18n.t('everyday.signOutConfirm'),
+      confirmLabel: i18n.t('everyday.signOut'), cancelLabel: i18n.t('everyday.cancel'),
+    });
+    if (confirmed) await signOut();
+  };
 
   return <Screen>
     <FadeIn><Text style={styles.eyebrow}>YOUR APNATASK</Text><Text style={styles.heading}>Account</Text></FadeIn>
@@ -32,7 +63,7 @@ export default function AccountScreen() {
     <FadeIn delay={100}><Text style={styles.sectionLabel}>WORK WITH APNATASK</Text><Card style={styles.group}>
       <SettingsRow icon={BriefcaseBusiness} title={providerApproved ? 'Switch to provider' : 'Apply as a provider'} detail={providerApproved ? 'Your provider profile is approved.' : user?.provider_kyc_status ? `KYC status: ${user.provider_kyc_status}` : 'Offer services and earn from nearby work.'} onPress={() => router.push((providerApproved ? '/provider' : '/(provider)/apply') as Href)} />
       <View style={styles.divider} />
-      <SettingsRow icon={Bell} title="Task notifications" detail="Offers, messages and work updates." onPress={() => void enablePushNotifications().then(() => Alert.alert('Notifications enabled')).catch((error) => Alert.alert('Could not enable notifications', error.message))} />
+      <SettingsRow icon={Bell} title="Task notifications" detail="Offers, messages and work updates." onPress={() => void enableNotifications()} />
     </Card></FadeIn>
 
     <FadeIn delay={140}><Text style={styles.sectionLabel}>PRIVACY & SUPPORT</Text><Card style={styles.group}>
@@ -40,10 +71,10 @@ export default function AccountScreen() {
       <View style={styles.divider} />
       <SettingsRow icon={Headphones} title="Contact support" detail="Create an in-app support ticket." onPress={() => router.push('/(customer)/support')} />
       <View style={styles.divider} />
-      <SettingsRow icon={Trash2} title="Delete my account" danger onPress={deleteAccount} />
+      <SettingsRow icon={Trash2} title="Delete my account" danger onPress={() => void deleteAccount()} />
     </Card></FadeIn>
 
-    <FadeIn delay={180}><Button title="Sign out" type="glass" icon={<LogOut color={Theme.colors.primary} size={18} />} onPress={() => void signOut()} style={styles.signOut} /></FadeIn>
+    <FadeIn delay={180}><Button title="Sign out" type="glass" icon={<LogOut color={Theme.colors.primary} size={18} />} onPress={() => void confirmSignOut()} style={styles.signOut} /></FadeIn>
   </Screen>;
 }
 
