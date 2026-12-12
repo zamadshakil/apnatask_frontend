@@ -5,6 +5,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './AuthProvider';
+import { DialogProvider } from '../components/Dialog';
 import { subscribeToConnectivity } from '../services/connectivity';
 import '../i18n';
 
@@ -33,7 +34,7 @@ export function AppProviders({ children }: React.PropsWithChildren) {
           dehydrateOptions: { shouldDehydrateQuery: (query) => query.meta?.persist === true },
         }}
       >
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider><DialogProvider>{children}</DialogProvider></AuthProvider>
       </PersistQueryClientProvider>
     </SafeAreaProvider>
   );

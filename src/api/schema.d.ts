@@ -140,6 +140,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/provider/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Provider Services */
+        get: operations["list_provider_services_api_v2_provider_services_get"];
+        /**
+         * Update Provider Services
+         * @description Switch approved services on or off. New services still go through review.
+         */
+        put: operations["update_provider_services_api_v2_provider_services_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/admin/kyc": {
         parameters: {
             query?: never;
@@ -978,11 +999,20 @@ export interface components {
              * @default Home
              */
             label: string;
-            /** Address Line */
+            /**
+             * Address Line
+             * @default
+             */
             address_line: string;
-            /** Area */
+            /**
+             * Area
+             * @default
+             */
             area: string;
-            /** City */
+            /**
+             * City
+             * @default
+             */
             city: string;
             /** Latitude */
             latitude: number;
@@ -1471,6 +1501,22 @@ export interface components {
             /** Reviews */
             reviews?: components["schemas"]["ProviderReviewItem"][];
         };
+        /** ProviderServiceItem */
+        ProviderServiceItem: {
+            /** Category Id */
+            category_id: string;
+            /** Slug */
+            slug: string;
+            /** Name En */
+            name_en: string;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** ProviderServicesRequest */
+        ProviderServicesRequest: {
+            /** Category Ids */
+            category_ids: string[];
+        };
         /** RealtimeTicketResponse */
         RealtimeTicketResponse: {
             /** Ticket */
@@ -1867,6 +1913,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_provider_services_api_v2_provider_services_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderServiceItem"][];
+                };
+            };
+        };
+    };
+    update_provider_services_api_v2_provider_services_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderServicesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderServiceItem"][];
                 };
             };
             /** @description Validation Error */

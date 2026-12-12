@@ -122,6 +122,7 @@ export default function JobsScreen() {
         {presence.data && !hasLocation && <Text style={styles.presenceCopy}>{i18n.t('flow.locationUnknown')}</Text>}
         <View style={styles.presenceRow}><View style={{ flex: 1 }}><Text style={styles.presenceTitle}>{i18n.t('experience.provider.availableForWork')}</Text><Text style={styles.presenceCopy}>{i18n.t('experience.provider.presenceCopy')}</Text></View><Switch accessibilityLabel={i18n.t('experience.provider.availabilityLabel')} value={available} disabled={updatingPresence || !presence.data} onValueChange={(value) => void updatePresence(value)} trackColor={{ false: Theme.colors.border, true: Theme.colors.primaryLight }} /></View>
         <Button title={updatingPresence ? i18n.t('experience.provider.updatingLocation') : i18n.t('experience.provider.updateLocation')} type="outline" icon={<LocateFixed size={17} color={Theme.colors.primary} />} loading={updatingPresence} onPress={() => void updatePresence(available, true)} />
+        <Button title={i18n.t('everyday.setOnMap')} type="outline" icon={<MapPin size={17} color={Theme.colors.primary} />} onPress={() => router.push('/(provider)/area' as Href)} style={styles.setOnMap} />
         {!!presenceMessage && <Text accessibilityRole="alert" style={styles.presenceMessage}>{presenceMessage}</Text>}
       </Card>
       <View style={styles.filters}>
@@ -198,6 +199,7 @@ export default function JobsScreen() {
 }
 
 const styles = StyleSheet.create({
+  setOnMap: { marginTop: Theme.spacing.sm },
   topline: { flexDirection: 'row', alignItems: 'center', gap: Theme.spacing.sm, marginBottom: Theme.spacing.md },
   liveText: { ...Theme.typography.caption, color: Theme.colors.textTertiary },
   title: { ...Theme.typography.display, color: Theme.colors.textPrimary },

@@ -6,6 +6,7 @@ import { I18nManager, Platform } from 'react-native';
 import { flowFixes } from './flowFixes';
 import { quoteDesk } from './quoteDesk';
 import { taskStart } from './taskStart';
+import { everyday } from './everyday';
 
 export type SupportedLocale = 'en' | 'ur-Latn';
 const localeKey = 'apnatask.locale';
@@ -120,7 +121,7 @@ void i18n.use(initReactI18next).init({
 });
 
 for (const locale of ['en', 'ur-Latn'] as const) {
-  i18n.addResourceBundle(locale, 'translation', { flow: flowFixes[locale], quote: quoteDesk[locale], taskStart: taskStart[locale], experience: { task: { timeline: flowFixes[locale].timeline } } }, true, true);
+  i18n.addResourceBundle(locale, 'translation', { flow: flowFixes[locale], quote: quoteDesk[locale], taskStart: taskStart[locale], everyday: everyday[locale], experience: { task: { timeline: flowFixes[locale].timeline } } }, true, true);
 }
 
 if (Platform.OS !== 'web') {
