@@ -362,7 +362,7 @@ export default function NewTaskScreen() {
           <View style={styles.reviewTop}><View style={styles.sectionIcon}><ShieldCheck color={Theme.colors.primary} size={21} /></View><View style={{ flex: 1 }}><Text style={styles.sectionTitle}>{i18n.t('experience.post.safetyTitle')}</Text><Text style={styles.sectionCopy}>{i18n.t('experience.post.safetyCopy')}</Text></View></View>
           <ReviewRow label={i18n.t('experience.post.problem')} value={description} onEdit={() => goTo(1)} />
           <ReviewRow label={i18n.t('experience.post.service')} value={selectedCategory ? i18n.t(`categories.${selectedCategory.slug}`, { defaultValue: selectedCategory.name_en }) : i18n.t('experience.post.selectedService')} onEdit={() => goTo(1)} />
-          <ReviewRow label={i18n.t('experience.post.location')} value={`${draft.area}, ${draft.city}`} onEdit={() => goTo(2)} />
+          <ReviewRow label={i18n.t('experience.post.location')} value={locationLabel} onEdit={() => goTo(2)} />
           <ReviewRow label={i18n.t('experience.post.when')} value={draft.arrivalPreference === 'asap' ? i18n.t('experience.post.asap') : draft.arrivalPreference === 'today' ? i18n.t('experience.post.today') : draft.arrivalPreference === 'scheduled' ? i18n.t('experience.post.scheduled') : i18n.t('experience.post.flexible')} onEdit={() => goTo(2)} />
           <Input label={i18n.t('experience.post.budget')} value={draft.budget}
             onChangeText={(value) => update('budget', value.replace(/\D/g, ''))} keyboardType="number-pad"
