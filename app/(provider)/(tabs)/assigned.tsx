@@ -1,6 +1,7 @@
 import type { components } from '../../../src/api/schema';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { MapPin, Phone, Route, Sparkles } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { MapPin, MessageCircleMore, Phone, Route, Sparkles } from 'lucide-react-native';
 import React, { useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Text } from '../../../src/components/Typography';
@@ -15,6 +16,7 @@ import { Theme } from '../../../src/styles/theme';
 import i18n from '../../../src/i18n';
 import { useSession } from '../../../src/providers/AuthProvider';
 import { assignedToProvider, liveQueryOptions, problemDetail } from '../../../src/utils/marketplace';
+import { savedPinLabel, savedPinUrl } from '../../../src/utils/taskLocation';
 import TaskPhotos from '../../../src/components/TaskPhotos';
 type Booking = components['schemas']['BookingResponse'];
 const nextAction: Record<string, { action: 'start_travel' | 'start_work' | 'request_completion'; labelKey: string }> = { accepted: { action: 'start_travel', labelKey: 'onWay' }, en_route: { action: 'start_work', labelKey: 'start' }, in_progress: { action: 'request_completion', labelKey: 'request' } };
@@ -37,7 +39,7 @@ export default function AssignedWork() {
       const { error } = await typedApi.POST('/api/v2/bookings/{booking_id}/transition', { params: { path: { booking_id: task.id } }, headers: { 'Idempotency-Key': actionKeys.current[key] ??= createIdempotencyKey() }, body: { action: config.action } });
       if (error) throw error;
     } catch (error) { setFeedback(problemDetail(error, i18n.t('flow.retry'))); }
-    finally { setBusyId(undefined); await cache.invalidateQueries({ queryKey: ['provider-assigned'] }); }
+    finally { setBusyId(undefined); await Promise.all([['provider-assigned'], ['active-task-dock']].map((queryKey) => cache.invalidateQueries({ queryKey }))); }
   };
   if (query.isLoading) return <StateView title={i18n.t('experience.assigned.loading')} loading />;
   if (query.isError) return <StateView title={i18n.t('experience.assigned.unavailable')} onRetry={() => query.refetch()} />;
@@ -49,10 +51,18 @@ export default function AssignedWork() {
         <FadeIn key={task.id} delay={70 + index * 45}>
           <Card elevation="md">
             <View style={styles.cardTop}><Text style={styles.taskTitle}>{task.title}</Text><Badge label={i18n.t(`experience.task.status.${task.status}`, { defaultValue: task.status.replaceAll('_', ' ') })} variant="info" /></View>
-            {task.exact_address && <View style={styles.address}><View style={styles.pin}><MapPin color={Theme.colors.primary} size={18} /></View><View style={styles.addressCopy}><Text style={styles.addressLabel}>{i18n.t('experience.assigned.exactAddress')}</Text><Text style={styles.addressText}>{task.exact_address.address_line}, {task.exact_address.city}</Text></View></View>}
+            {task.exact_address && <View style={styles.address}><View style={styles.pin}><MapPin color={Theme.colors.primary} size={18} /></View><View style={styles.addressCopy}><Text style={styles.addressLabel}>{i18n.t('experience.assigned.exactAddress')}</Text><Text style={styles.addressText}>{savedPinLabel(task.exact_address, i18n.t('everyday.pinnedLocation'))}</Text></View></View>}
             <TaskPhotos images={task.images} />
             <View style={styles.actions}>
+              {task.exact_address && <Button title={i18n.t('flow.openPin')} type="outline" icon={<MapPin size={17} color={Theme.colors.primary} />} onPress={() => {
+                const pin = task.exact_address;
+                if (pin) void Linking.openURL(savedPinUrl(pin)).catch(() => setFeedback(i18n.t('flow.openPinFailed')));
+              }} />}
               {task.customer_phone && <Button title={i18n.t('experience.assigned.call')} type="outline" icon={<Phone size={17} color={Theme.colors.primary} />} onPress={() => void Linking.openURL(`tel:${task.customer_phone}`)} />}
+              {task.selected_thread_id && <Button title={i18n.t('flow.messageCustomer')} type="outline" icon={<MessageCircleMore size={17} color={Theme.colors.primary} />} onPress={() => {
+                const thread = task.selected_thread_id;
+                if (thread) router.push({ pathname: '/provider/thread/[id]', params: { id: thread } });
+              }} />}
               {nextAction[task.status] && <Button loading={busyId === task.id} disabled={Boolean(busyId)} title={i18n.t(`experience.assigned.${nextAction[task.status].labelKey}`)} icon={<Route size={17} color={Theme.colors.white} />} onPress={() => void advance(task)} />}
             </View>
           </Card>

@@ -21,6 +21,7 @@ import i18n from '../../../src/i18n';
 import { useSession } from '../../../src/providers/AuthProvider';
 import TaskPhotos from '../../../src/components/TaskPhotos';
 import { liveQueryOptions, problemDetail } from '../../../src/utils/marketplace';
+import { savedPinLabel } from '../../../src/utils/taskLocation';
 
 const statusVariant = (status: string): 'success' | 'warning' | 'info' | 'neutral' => status === 'open' || status === 'completed' ? 'success' : status === 'in_progress' || status === 'en_route' ? 'info' : status === 'completion_requested' ? 'warning' : 'neutral';
 
@@ -50,7 +51,7 @@ export default function TaskDetail() {
   const [workmanship, setWorkmanship] = useState(5);
   const task = useQuery({ ...liveQueryOptions, queryKey: ['booking', id], queryFn: async () => { const { data, error } = await typedApi.GET('/api/v2/bookings/{booking_id}', { params: { path: { booking_id: id } } }); if (error || !data) throw error; return data; } });
   const bids = useQuery({ ...liveQueryOptions, queryKey: ['booking-bids', id], enabled: task.data?.status === 'open', queryFn: async () => { const { data, error } = await typedApi.GET('/api/v2/bookings/{booking_id}/bids', { params: { path: { booking_id: id } } }); if (error) throw error; return (data ?? []).filter((offer) => offer.status === 'active'); } });
-  const refresh = () => Promise.all([['booking', id], ['booking-bids', id], ['provider-assigned'], ['bookings'], ['active-tasks']].map((queryKey) => cache.invalidateQueries({ queryKey })));
+  const refresh = () => Promise.all([['booking', id], ['booking-bids', id], ['provider-assigned'], ['my-bookings'], ['active-task-dock'], ['threads']].map((queryKey) => cache.invalidateQueries({ queryKey })));
   const runAction = async (action: () => Promise<void>, onError = setFeedback) => {
     if (pendingAction.current) return;
     pendingAction.current = true;
@@ -103,7 +104,7 @@ export default function TaskDetail() {
   const value = task.data;
   const isOpen = value.status === 'open';
   const timeline = value.timeline ?? [];
-  const address = value.exact_address ? `${value.exact_address.address_line}, ${value.exact_address.city}` : i18n.t('experience.task.privateAddress');
+  const address = value.exact_address ? savedPinLabel(value.exact_address, i18n.t('everyday.pinnedLocation')) : i18n.t('experience.task.privateAddress');
 
   return <Screen topInset={false}>
     {!!feedback && <Text accessibilityRole="alert" style={styles.actionCopy}>{feedback}</Text>}
@@ -145,6 +146,10 @@ export default function TaskDetail() {
         <InfoRow icon={WalletCards} label={i18n.t('experience.task.budget')} value={formatPkr(value.budget_paisa)} emphasized />
         <View style={styles.divider} />
         <InfoRow icon={ShieldCheck} label={i18n.t('experience.task.exactAddress')} value={address} />
+        {value.selected_thread_id && <Button title={i18n.t('flow.messageProvider')} type="outline" icon={<MessageCircleMore size={17} color={Theme.colors.primary} />} onPress={() => {
+          const thread = value.selected_thread_id;
+          if (thread) router.push({ pathname: '/(customer)/thread/[id]', params: { id: thread } });
+        }} />}
       </Card>
     </FadeIn>
 
@@ -174,7 +179,9 @@ export default function TaskDetail() {
     />}
 
     {value.status === 'completion_requested' && <Card variant="tinted" elevation="md"><View style={styles.actionIcon}><Clock3 color={Theme.colors.primary} /></View><Text style={styles.actionTitle}>{i18n.t('experience.task.workFinished')}</Text><Text style={styles.actionCopy}>{i18n.t('experience.task.confirmCopy')}</Text><Button loading={busy} title={i18n.t('experience.task.confirm')} onPress={() => void confirmCompletion()} /></Card>}
-    {value.status === 'completed' && !reviewed && <Card elevation="md"><Text style={styles.actionTitle}>{i18n.t('experience.task.reviewWork')}</Text><Text style={styles.actionCopy}>{i18n.t('experience.task.reviewCopy')}</Text><RatingRow label={i18n.t('experience.task.overall')} value={rating} onChange={setRating} /><RatingRow label={i18n.t('experience.task.punctuality')} value={punctuality} onChange={setPunctuality} /><RatingRow label={i18n.t('experience.task.communication')} value={communication} onChange={setCommunication} /><RatingRow label={i18n.t('experience.task.workmanship')} value={workmanship} onChange={setWorkmanship} /><Input label={i18n.t('experience.task.comment')} value={review} onChangeText={setReview} multiline /><Button loading={busy} title={i18n.t('experience.task.publishReview')} onPress={() => void submitReview()} /></Card>}
+    {value.status === 'completed' && value.customer_id === user?.id && (reviewed || value.has_reviewed
+      ? <Card variant="tinted"><Text style={styles.actionTitle}>{i18n.t('experience.task.reviewPublished')}</Text></Card>
+      : <Card elevation="md"><Text style={styles.actionTitle}>{i18n.t('experience.task.reviewWork')}</Text><Text style={styles.actionCopy}>{i18n.t('experience.task.reviewCopy')}</Text><RatingRow label={i18n.t('experience.task.overall')} value={rating} onChange={setRating} /><RatingRow label={i18n.t('experience.task.punctuality')} value={punctuality} onChange={setPunctuality} /><RatingRow label={i18n.t('experience.task.communication')} value={communication} onChange={setCommunication} /><RatingRow label={i18n.t('experience.task.workmanship')} value={workmanship} onChange={setWorkmanship} /><Input label={i18n.t('experience.task.comment')} value={review} onChangeText={setReview} multiline /><Button loading={busy} title={i18n.t('experience.task.publishReview')} onPress={() => void submitReview()} /></Card>)}
   </Screen>;
 }
 

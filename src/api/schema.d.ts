@@ -1172,6 +1172,13 @@ export interface components {
             expires_at: string;
             /** Selected Provider Id */
             selected_provider_id: string | null;
+            /** Selected Thread Id */
+            selected_thread_id?: string | null;
+            /**
+             * Has Reviewed
+             * @default false
+             */
+            has_reviewed: boolean;
             /** Verification Status */
             verification_status: string;
             /** Verification Score */
